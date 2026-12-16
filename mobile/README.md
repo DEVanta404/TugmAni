@@ -17,4 +17,4 @@ flutter run \
 
 For an iOS simulator or physical device, set `API_BASE_URL` to an address reachable from that device instead of the Android emulator host.
 
-The app uses Supabase Auth for sessions and the Express API for application profiles. Configure `tugmani://reset-password` in the Supabase Auth redirect URL allow-list. The Drift database is a local cache skeleton; application data sync is not implemented.
+The app uses Supabase Auth for sessions and the Express API for profiles, harvests, cooperative membership, and administrator review. Configure `tugmani://reset-password` in the Supabase Auth redirect URL allow-list. Harvest operations currently require a network connection; the Drift database is not yet an offline sync queue.

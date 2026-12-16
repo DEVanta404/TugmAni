@@ -1,11 +1,10 @@
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  provider = "postgresql"
 }
 
 enum UserRole {
@@ -203,6 +202,7 @@ model HarvestRecord {
   farmer FarmerProfile @relation(fields: [farmerId], references: [id])
   cooperative Cooperative? @relation(fields: [cooperativeId], references: [id])
   crop Crop @relation(fields: [cropId], references: [id])
+  @@index([cropId])
   @@index([farmerId, harvestedAt])
   @@index([cooperativeId, cropId])
   @@map("harvest_records")

@@ -63,6 +63,210 @@ paths:
         "401": { description: Invalid Supabase access token }
         "409": { description: Profile already exists }
         "422": { description: Invalid registration data }
+  /users/me:
+    patch:
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fullName: { type: string, minLength: 2, maxLength: 120 }
+                phone: { type: [string, "null"], maxLength: 40 }
+      responses:
+        "200": { description: Updated application profile }
+        "422": { description: Invalid profile update }
+  /cooperatives:
+    get:
+      security:
+        - bearerAuth: []
+      responses:
+        "200": { description: Verified cooperative directory and manager-owned cooperatives }
+    post:
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 2, maxLength: 160 }
+                cdaRegistrationNo: { type: string }
+      responses:
+        "201": { description: Pending cooperative created for a verified manager }
+  /memberships:
+    get:
+      security:
+        - bearerAuth: []
+      responses:
+        "200": { description: Caller memberships or managed cooperative members }
+    post:
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cooperativeId]
+              properties:
+                cooperativeId: { type: string, format: uuid }
+      responses:
+        "201": { description: Membership request created }
+        "404": { description: Verified cooperative not found }
+  /memberships/{id}:
+    patch:
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [APPROVE, REMOVE] }
+      responses:
+        "200": { description: Membership action completed }
+        "403": { description: Caller does not manage this cooperative }
+  /crops:
+    get:
+      security:
+        - bearerAuth: []
+      responses:
+        "200": { description: Crop catalog with unit conversions }
+  /harvests:
+    get:
+      security:
+        - bearerAuth: []
+      responses:
+        "200": { description: Harvest records visible to the caller's role }
+    post:
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cropId, harvestedAt, condition]
+              properties:
+                cropId: { type: string, format: uuid }
+                quantityKg: { type: number, exclusiveMinimum: 0 }
+                enteredQuantity: { type: number, exclusiveMinimum: 0 }
+                enteredUnit: { type: string }
+                harvestedAt: { type: string, format: date-time }
+                condition: { type: string, enum: [EXCELLENT, GOOD, FAIR, POOR] }
+                cooperativeId: { type: string, format: uuid }
+                remarks: { type: string }
+      responses:
+        "201": { description: Harvest created for the authenticated farmer }
+        "422": { description: Invalid harvest data or crop unit }
+  /harvests/{id}:
+    get:
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Harvest visible to the caller's role }
+    patch:
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rowVersion]
+              properties:
+                rowVersion: { type: integer, minimum: 1 }
+                quantityKg: { type: number, exclusiveMinimum: 0 }
+                harvestedAt: { type: string, format: date-time }
+                condition: { type: string, enum: [EXCELLENT, GOOD, FAIR, POOR] }
+                remarks: { type: string }
+      responses:
+        "200": { description: Updated harvest }
+        "409": { description: Harvest changed since it was loaded }
+    delete:
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Harvest soft-deleted }
+  /admin/users:
+    get:
+      security:
+        - bearerAuth: []
+      responses:
+        "200": { description: Users for administrator verification review }
+  /admin/users/{id}/verification:
+    patch:
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [verificationStatus]
+              properties:
+                verificationStatus: { type: string, enum: [VERIFIED, REJECTED, SUSPENDED] }
+      responses:
+        "200": { description: Updated user verification status }
+  /admin/cooperatives/{id}/verification:
+    patch:
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [verificationStatus]
+              properties:
+                verificationStatus: { type: string, enum: [VERIFIED, REJECTED, SUSPENDED] }
+      responses:
+        "200": { description: Updated cooperative verification status }
   /devices:
     post:
       security:

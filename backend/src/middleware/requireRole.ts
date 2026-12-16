@@ -1,5 +1,5 @@
 import { NextFunction, Request, Response } from "express";
-import { UserRole } from "@prisma/client";
+import { UserRole } from "../generated/prisma/client.js";
 import { AppError } from "./errorHandler.js";
 
 export function requireRole(...roles: UserRole[]) {

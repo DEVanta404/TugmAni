@@ -1,9 +1,10 @@
-import { PrismaClient, UserRole, VerificationStatus } from "@prisma/client";
+import { UserRole, VerificationStatus } from "../src/generated/prisma/client.js";
+import { createPrismaClient } from "../src/lib/createPrismaClient.js";
 import { createClient } from "@supabase/supabase-js";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 import { env } from "../src/config/env.js";
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 async function main() {
   const adminEmail = env.ADMIN_EMAIL;

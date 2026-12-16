@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'auth_service.dart';
 import 'database.dart';
+import 'workbench.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -346,7 +347,11 @@ class _AuthGateState extends State<AuthGate> {
         profile.verificationStatus != 'VERIFIED') {
       return PendingVerificationPage(profile: profile, onSignOut: _signOut);
     }
-    return MainShell(profile: profile, onSignOut: _signOut);
+    return MobileWorkbench(
+      profile: profile,
+      accessToken: _session!.accessToken,
+      onSignOut: _signOut,
+    );
   }
 }
 
@@ -837,90 +842,6 @@ class PendingVerificationPage extends StatelessWidget {
           ),
         ),
       ),
-    ),
-  );
-}
-
-class MainShell extends StatefulWidget {
-  const MainShell({super.key, required this.profile, required this.onSignOut});
-
-  final AppProfile profile;
-  final Future<void> Function() onSignOut;
-
-  @override
-  State<MainShell> createState() => _MainShellState();
-}
-
-class _MainShellState extends State<MainShell> {
-  int _index = 0;
-
-  static const _pages = [
-    ('Home', Icons.home),
-    ('Harvests', Icons.grass),
-    ('Availability', Icons.inventory_2),
-    ('Notifications', Icons.notifications),
-    ('Profile', Icons.person),
-  ];
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(_pages[_index].$1),
-      actions: [
-        IconButton(
-          tooltip: 'Log out',
-          onPressed: widget.onSignOut,
-          icon: const Icon(Icons.logout),
-        ),
-      ],
-    ),
-    body: Column(
-      children: [
-        const LinearProgressIndicator(value: 1),
-        Expanded(
-          child: Center(
-            child: _index == 4
-                ? Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.person, size: 48),
-                      const SizedBox(height: 16),
-                      Text(
-                        widget.profile.fullName,
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      Text(widget.profile.email),
-                      Text(widget.profile.role.replaceAll('_', ' ')),
-                    ],
-                  )
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(_pages[_index].$2, size: 48),
-                      const SizedBox(height: 16),
-                      Text('${_pages[_index].$1} placeholder'),
-                    ],
-                  ),
-          ),
-        ),
-      ],
-    ),
-    bottomNavigationBar: NavigationBar(
-      selectedIndex: _index,
-      onDestinationSelected: (value) => setState(() => _index = value),
-      destinations: const [
-        NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
-        NavigationDestination(icon: Icon(Icons.grass), label: 'Harvests'),
-        NavigationDestination(
-          icon: Icon(Icons.inventory_2),
-          label: 'Availability',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.notifications),
-          label: 'Notifications',
-        ),
-        NavigationDestination(icon: Icon(Icons.person), label: 'Profile'),
-      ],
     ),
   );
 }

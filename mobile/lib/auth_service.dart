@@ -74,29 +74,159 @@ class TugmaniApi {
   void close() => _client.close();
 
   Future<AppProfile> getCurrentProfile(String accessToken) async {
-    final response = await _client.get(
-      Uri.parse('$apiBaseUrl/auth/me'),
-      headers: {'Authorization': 'Bearer $accessToken'},
-    );
-    return _parseProfile(response);
+    final data = await _requestData('GET', '/auth/me', accessToken);
+    return AppProfile.fromJson(data);
   }
 
   Future<AppProfile> registerProfile(
     String accessToken,
     RegistrationPayload payload,
   ) async {
-    final response = await _client.post(
-      Uri.parse('$apiBaseUrl/auth/register-profile'),
-      headers: {
-        'Authorization': 'Bearer $accessToken',
-        'Content-Type': 'application/json',
-      },
-      body: jsonEncode(payload.toJson()),
+    final data = await _requestData(
+      'POST',
+      '/auth/register-profile',
+      accessToken,
+      payload.toJson(),
     );
-    return _parseProfile(response);
+    return AppProfile.fromJson(data);
   }
 
-  AppProfile _parseProfile(http.Response response) {
+  Future<List<Map<String, dynamic>>> getCrops(String accessToken) =>
+      _requestList('GET', '/crops', accessToken);
+
+  Future<List<Map<String, dynamic>>> getHarvests(String accessToken) =>
+      _requestList('GET', '/harvests', accessToken);
+
+  Future<Map<String, dynamic>> createHarvest(
+    String accessToken,
+    Map<String, Object?> payload,
+  ) => _requestData('POST', '/harvests', accessToken, payload);
+
+  Future<Map<String, dynamic>> updateHarvest(
+    String accessToken,
+    String id,
+    Map<String, Object?> payload,
+  ) => _requestData('PATCH', '/harvests/$id', accessToken, payload);
+
+  Future<void> deleteHarvest(String accessToken, String id) async {
+    final response = await _send('DELETE', '/harvests/$id', accessToken);
+    if (response.statusCode == 204) return;
+    _parseData(response);
+    throw ApiException(
+      response.statusCode,
+      'INVALID_RESPONSE',
+      'The API returned an unexpected response.',
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getCooperatives(String accessToken) =>
+      _requestList('GET', '/cooperatives', accessToken);
+
+  Future<Map<String, dynamic>> createCooperative(
+    String accessToken,
+    String name,
+  ) => _requestData('POST', '/cooperatives', accessToken, {'name': name});
+
+  Future<List<Map<String, dynamic>>> getMemberships(String accessToken) =>
+      _requestList('GET', '/memberships', accessToken);
+
+  Future<Map<String, dynamic>> requestMembership(
+    String accessToken,
+    String cooperativeId,
+  ) => _requestData('POST', '/memberships', accessToken, {
+    'cooperativeId': cooperativeId,
+  });
+
+  Future<Map<String, dynamic>> updateMembership(
+    String accessToken,
+    String id,
+    String action,
+  ) => _requestData('PATCH', '/memberships/$id', accessToken, {
+    'action': action,
+  });
+
+  Future<List<Map<String, dynamic>>> getAdminUsers(String accessToken) =>
+      _requestList('GET', '/admin/users', accessToken);
+
+  Future<Map<String, dynamic>> verifyUser(
+    String accessToken,
+    String id,
+    String verificationStatus,
+  ) => _requestData('PATCH', '/admin/users/$id/verification', accessToken, {
+    'verificationStatus': verificationStatus,
+  });
+
+  Future<Map<String, dynamic>> verifyCooperative(
+    String accessToken,
+    String id,
+    String verificationStatus,
+  ) => _requestData(
+    'PATCH',
+    '/admin/cooperatives/$id/verification',
+    accessToken,
+    {'verificationStatus': verificationStatus},
+  );
+
+  Future<List<Map<String, dynamic>>> _requestList(
+    String method,
+    String path,
+    String accessToken,
+  ) async {
+    final response = await _send(method, path, accessToken);
+    final bodyData = _parseData(response);
+    if (bodyData is! List) {
+      throw ApiException(
+        response.statusCode,
+        'INVALID_RESPONSE',
+        'The API response did not contain a list.',
+      );
+    }
+    return bodyData.map((item) {
+      if (item is! Map<String, dynamic>) {
+        throw ApiException(
+          response.statusCode,
+          'INVALID_RESPONSE',
+          'The API returned an invalid list item.',
+        );
+      }
+      return item;
+    }).toList();
+  }
+
+  Future<Map<String, dynamic>> _requestData(
+    String method,
+    String path,
+    String accessToken, [
+    Map<String, Object?>? payload,
+  ]) async {
+    final response = await _send(method, path, accessToken, payload);
+    final data = _parseData(response);
+    if (data is! Map<String, dynamic>) {
+      throw ApiException(
+        response.statusCode,
+        'INVALID_RESPONSE',
+        'The API response did not contain an object.',
+      );
+    }
+    return data;
+  }
+
+  Future<http.Response> _send(
+    String method,
+    String path,
+    String accessToken, [
+    Map<String, Object?>? payload,
+  ]) async {
+    final request = http.Request(method, Uri.parse('$apiBaseUrl$path'))
+      ..headers['Authorization'] = 'Bearer $accessToken';
+    if (payload != null) {
+      request.headers['Content-Type'] = 'application/json';
+      request.body = jsonEncode(payload);
+    }
+    return http.Response.fromStream(await _client.send(request));
+  }
+
+  Object? _parseData(http.Response response) {
     final Map<String, dynamic> body;
     try {
       body = jsonDecode(response.body) as Map<String, dynamic>;
@@ -129,15 +259,14 @@ class TugmaniApi {
         'The API request failed.',
       );
     }
-
     final data = body['data'];
-    if (data is! Map<String, dynamic>) {
+    if (data == null) {
       throw ApiException(
         response.statusCode,
         'INVALID_RESPONSE',
-        'The API response did not contain a profile.',
+        'The API response did not contain data.',
       );
     }
-    return AppProfile.fromJson(data);
+    return data;
   }
 }

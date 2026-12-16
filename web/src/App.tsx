@@ -1,10 +1,14 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthProvider'
 import { useAuth } from './auth/useAuth'
 import type { RegistrationPayload, UserRole } from './lib/api'
 import { dashboardPath } from './lib/roles'
+
+const RoleWorkbench = lazy(() =>
+  import('./RoleWorkbench').then(({ RoleWorkbench }) => ({ default: RoleWorkbench })),
+)
 
 const roles: UserRole[] = ['FARMER', 'COOP_MANAGER', 'BUYER', 'ADMIN']
 
@@ -50,7 +54,7 @@ function ProtectedRoute({ allowed, children }: { allowed: UserRole[]; children: 
 }
 
 function Shell({ title, links }: { title: string; links: { label: string; path: string }[] }) {
-  const { profile, signOut } = useAuth()
+  const { profile, session, signOut } = useAuth()
   const [error, setError] = useState<string | null>(null)
   const navigate = useNavigate()
 
@@ -73,10 +77,11 @@ function Shell({ title, links }: { title: string; links: { label: string; path: 
       <main>
         <h1>{title}</h1>
         {error && <p role="alert">{error}</p>}
-        <section className="card">
-          <p>Welcome, {profile?.fullName ?? 'TugmAni user'}.</p>
-          <p>Dashboard data is scaffolded for this phase.</p>
-        </section>
+        {profile && session && (
+          <Suspense fallback={<p>Loading workspace…</p>}>
+            <RoleWorkbench profile={profile} accessToken={session.access_token} />
+          </Suspense>
+        )}
       </main>
     </div>
   )

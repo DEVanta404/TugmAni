@@ -7,7 +7,7 @@ export class NoopPushProvider implements PushProvider {
 }
 
 import { prisma } from "../../lib/prisma.js";
-import { NotificationType, Prisma } from "@prisma/client";
+import { NotificationType, Prisma } from "../../generated/prisma/client.js";
 
 export class NotificationService {
   constructor(private pushProvider: PushProvider = new NoopPushProvider()) {}

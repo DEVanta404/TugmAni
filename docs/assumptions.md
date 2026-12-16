@@ -7,6 +7,11 @@
   - Eggplant: sack = 20 kg.
   - Palay: sack = 50 kg.
   Validate each conversion with the relevant cooperative before using it operationally.
+- Farmer accounts are auto-verified on registration; cooperative managers and buyers require administrator verification.
+- A verified cooperative manager creates a pending cooperative and is assigned its active manager membership.
+- Farmers can request membership in verified cooperatives; an active cooperative manager approves or removes farmer memberships.
+- Farmers can create, update, and soft-delete their own harvest records. Managers and administrators have read access within their authorized scope.
 - Mobile and web sign-up call the backend profile endpoint after Supabase `signUp`.
 - Push delivery is intentionally disabled.
-- Cooperative membership approval and admin verification workflows are foundation-level only.
+- Buyer inquiries and marketplace matching are not included in Phase 1.
+- Mobile harvest operations require a network connection; the Drift table is not an offline sync queue.

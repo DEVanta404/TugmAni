@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   prisma: {
     user: { findUnique: vi.fn() },
     farmerProfile: { findUnique: vi.fn() },
-    cooperativeMembership: { findMany: vi.fn() },
+    cooperativeMembership: { findMany: vi.fn(), findFirst: vi.fn() },
     harvestRecord: { findMany: vi.fn(), findFirst: vi.fn() }
   },
   getUser: vi.fn()
@@ -40,6 +40,7 @@ describe("harvest ownership", () => {
     mocks.prisma.cooperativeMembership.findMany.mockResolvedValue([
       { cooperativeId: "00000000-0000-4000-8000-000000000010" }
     ]);
+    mocks.prisma.cooperativeMembership.findFirst.mockResolvedValue(null);
   });
 
   it("prevents a manager from reading a harvest outside their cooperative", async () => {
@@ -66,12 +67,12 @@ describe("harvest ownership", () => {
       .set("Authorization", "Bearer valid-session-token");
 
     expect(response.status).toBe(200);
-    expect(mocks.prisma.harvestRecord.findMany).toHaveBeenCalledWith({
+    expect(mocks.prisma.harvestRecord.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: {
         cooperativeId: { in: ["00000000-0000-4000-8000-000000000010"] },
         deletedAt: null
       }
-    });
+    }));
   });
 
   it("does not query harvests when the farmer profile is missing", async () => {
