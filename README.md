@@ -13,10 +13,10 @@ TugmAni is a monorepo for a Philippine agricultural supply-chain foundation.
 1. Create a Supabase project and obtain its URL, anon key, service-role key, pooler URL, and direct URL.
 2. Copy `backend/.env.example` to `backend/.env` and fill all values. Never copy the service-role key into a client environment.
 3. Copy `web/.env.example` to `web/.env.local`. Set only public URL and anon-key values.
-4. Run `npm install`, `npm run prisma:generate`, and `npm run prisma:deploy` in `backend/`.
+4. Follow [docs/SETUP.md](./docs/SETUP.md) for Prisma migration setup. The linked project already has its schema applied through Supabase; a fresh project should use `npm run prisma:deploy`.
 5. Run `npm run dev` in `backend/`.
 6. Run `npm install && npm run dev` in `web/`.
-7. Run `flutter pub get && flutter run` in `mobile/`.
+7. Follow [mobile/README.md](./mobile/README.md) to run with Supabase public config and backend API URL.
 
 ## Security
 - Express is the only application-data gateway.

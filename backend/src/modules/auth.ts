@@ -1,38 +1,52 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
-import { authenticate } from "../middleware/auth.js";
+import { authenticate, authenticateToken } from "../middleware/auth.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { validate } from "../middleware/validate.js";
 
 export const authRouter = Router();
 
-const registerSchema = z.object({
-  authUserId: z.uuid(),
-  email: z.email(),
+const registrationFields = {
   fullName: z.string().min(2),
   phone: z.string().optional(),
-  role: z.enum(["FARMER", "COOP_MANAGER", "BUYER"]),
-  consent: z.literal(true),
-  profile: z.object({
-    farmName: z.string().optional(),
-    businessName: z.string().optional(),
-    buyerType: z.enum(["RESTAURANT", "WHOLESALER", "RETAILER", "PUBLIC_MARKET", "LGU_PROGRAM", "OTHER"]).optional()
-  }).optional()
-});
+  consent: z.literal(true)
+};
+const buyerTypeSchema = z.enum(["RESTAURANT", "WHOLESALER", "RETAILER", "PUBLIC_MARKET", "LGU_PROGRAM", "OTHER"]);
+const registerSchema = z.discriminatedUnion("role", [
+  z.object({
+    ...registrationFields,
+    role: z.literal("FARMER"),
+    profile: z.object({ farmName: z.string().optional() }).optional()
+  }),
+  z.object({
+    ...registrationFields,
+    role: z.literal("COOP_MANAGER")
+  }),
+  z.object({
+    ...registrationFields,
+    role: z.literal("BUYER"),
+    profile: z.object({
+      businessName: z.string().min(1),
+      buyerType: buyerTypeSchema
+    })
+  })
+]);
 
-authRouter.post("/register-profile", authenticate, validate(registerSchema), async (req, res, next) => {
+authRouter.post("/register-profile", authenticateToken, validate(registerSchema), async (req, res, next) => {
   try {
     const body = req.body as z.infer<typeof registerSchema>;
-    if (req.authUser!.id !== body.authUserId) throw new AppError(403, "USER_MISMATCH", "Cannot create another user's profile");
-    const existing = await prisma.user.findUnique({ where: { id: body.authUserId } });
+    const authUser = req.supabaseUser!;
+    const email = authUser.email;
+    if (!email) throw new AppError(422, "EMAIL_REQUIRED", "An email address is required to register");
+    const existing = await prisma.user.findUnique({ where: { id: authUser.id } });
     if (existing) throw new AppError(409, "PROFILE_EXISTS", "Profile already exists");
     const verificationStatus = body.role === "FARMER" ? "VERIFIED" : "PENDING";
     const user = await prisma.$transaction(async (tx) => {
       const created = await tx.user.create({
         data: {
-          id: body.authUserId,
-          email: body.email,
+          id: authUser.id,
+          email,
           fullName: body.fullName,
           phone: body.phone,
           role: body.role,
@@ -47,8 +61,8 @@ authRouter.post("/register-profile", authenticate, validate(registerSchema), asy
         await tx.buyerProfile.create({
           data: {
             userId: created.id,
-            businessName: body.profile?.businessName ?? "Unnamed business",
-            buyerType: body.profile?.buyerType ?? "OTHER"
+            businessName: body.profile.businessName,
+            buyerType: body.profile.buyerType
           }
         });
       }

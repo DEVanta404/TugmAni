@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { z } from "zod";
 
 const schema = z.object({
@@ -8,7 +9,9 @@ const schema = z.object({
   SUPABASE_ANON_KEY: z.string().min(20),
   PORT: z.coerce.number().int().positive().default(4000),
   CORS_ORIGINS: z.string().default("http://localhost:5173"),
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development")
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  ADMIN_EMAIL: z.email().optional(),
+  ADMIN_PASSWORD: z.string().min(12).optional()
 });
 
 export const env = schema.parse(process.env);

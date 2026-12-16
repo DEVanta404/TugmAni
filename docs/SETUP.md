@@ -5,8 +5,9 @@
 - Flutter 3.44 or newer
 - A Supabase project
 
-Set `DATABASE_URL` to the Supabase pooler URL on port 6543 with `?pgbouncer=true`.
-Set `DIRECT_URL` to direct access on port 5432.
+Copy `backend/.env.example` to `backend/.env` and fill in the database password, backend service key, and admin seed credentials locally. Do not commit `backend/.env`.
+Set `DATABASE_URL` to the Supabase transaction-mode pooler on port 6543 with `?pgbouncer=true`.
+Set `DIRECT_URL` to the Supabase session-mode pooler on port 5432. Replace `[YOUR-PASSWORD]` in both URLs in `backend/.env.example` with the database password from Supabase, URL-encoding any special characters; do not commit the completed `.env` file.
 
 From `backend/`:
 ```sh

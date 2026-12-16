@@ -36,13 +36,15 @@ dependencies:
   cupertino_icons: ^1.0.8
   supabase_flutter: ^2.18.5
   drift: ^2.36.0
-  drift_dev: ^2.36.0
   sqlite3_flutter_libs: ^0.6.0+eol
+  http: ^1.7.0
   path_provider: ^2.1.6
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  drift_dev: ^2.36.0
+  build_runner: ^2.7.2
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is

@@ -1,17 +1,20 @@
-# mobile
+# TugmAni Mobile
 
-A new Flutter project.
+## Local development
 
-## Getting Started
+1. Copy `.env.example` values from Supabase into the Dart define arguments below. Use the project's public publishable key only; never use the service-role key in the app.
+2. Start the backend API.
+3. Run:
 
-This project is a starting point for a Flutter application.
+```sh
+flutter pub get
+dart run build_runner build
+flutter run \
+  --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=YOUR_PUBLIC_PUBLISHABLE_KEY \
+  --dart-define=API_BASE_URL=http://10.0.2.2:4000/api/v1
+```
 
-A few resources to get you started if this is your first Flutter project:
+For an iOS simulator or physical device, set `API_BASE_URL` to an address reachable from that device instead of the Android emulator host.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+The app uses Supabase Auth for sessions and the Express API for application profiles. Configure `tugmani://reset-password` in the Supabase Auth redirect URL allow-list. The Drift database is a local cache skeleton; application data sync is not implemented.

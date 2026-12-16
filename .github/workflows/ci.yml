@@ -5,6 +5,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -12,11 +14,17 @@ jobs:
         working-directory: backend
       - run: npm run build
         working-directory: backend
+      - run: npm run lint
+        working-directory: backend
       - run: npm test
         working-directory: backend
       - run: npm ci
         working-directory: web
       - run: npm run build
+        working-directory: web
+      - run: npm run lint
+        working-directory: web
+      - run: npm test
         working-directory: web
       - uses: subosito/flutter-action@v2
         with:

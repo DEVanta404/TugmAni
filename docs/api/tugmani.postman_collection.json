@@ -6,6 +6,21 @@
   ],
   "item": [
     { "name": "Health", "request": { "method": "GET", "url": "http://localhost:4000/health" } },
-    { "name": "Current user", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/auth/me" } }
+    { "name": "Current user", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/auth/me" } },
+    {
+      "name": "Register application profile",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"fullName\":\"Farmer One\",\"role\":\"FARMER\",\"consent\":true,\"profile\":{\"farmName\":\"Sample Farm\"}}"
+        },
+        "url": "{{baseUrl}}/auth/register-profile"
+      }
+    }
   ]
 }
