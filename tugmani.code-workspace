@@ -1,0 +1,11 @@
+{
+  "folders": [
+    { "name": "TugmAni", "path": "." },
+    { "name": "Backend", "path": "backend" },
+    { "name": "Web", "path": "web" },
+    { "name": "Mobile", "path": "mobile" }
+  ],
+  "settings": {
+    "editor.formatOnSave": true
+  }
+}

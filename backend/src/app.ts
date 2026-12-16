@@ -1,0 +1,33 @@
+import express from "express";
+import helmet from "helmet";
+import cors from "cors";
+import rateLimit from "express-rate-limit";
+import { env } from "./config/env.js";
+import { errorHandler } from "./middleware/errorHandler.js";
+import { authRouter } from "./modules/auth.js";
+import { usersRouter } from "./modules/users.js";
+import { cooperativesRouter } from "./modules/cooperatives.js";
+import { membershipsRouter } from "./modules/memberships.js";
+import { cropsRouter } from "./modules/crops.js";
+import { harvestsRouter } from "./modules/harvests.js";
+import { notificationsRouter } from "./modules/notifications.js";
+import { devicesRouter } from "./modules/devices.js";
+import { adminRouter } from "./modules/admin.js";
+
+export const app = express();
+app.use(helmet());
+app.use(cors({ origin: env.CORS_ORIGINS.split(",").map((origin) => origin.trim()) }));
+app.use(express.json({ limit: "1mb" }));
+app.use(rateLimit({ windowMs: 60_000, limit: 100, standardHeaders: "draft-7", legacyHeaders: false }));
+
+app.get("/health", (_req, res) => res.json({ status: "ok", service: "tugmani-api" }));
+app.use("/api/v1/auth", rateLimit({ windowMs: 60_000, limit: 20 }), authRouter);
+app.use("/api/v1/users", usersRouter);
+app.use("/api/v1/cooperatives", cooperativesRouter);
+app.use("/api/v1/memberships", membershipsRouter);
+app.use("/api/v1/crops", cropsRouter);
+app.use("/api/v1/harvests", harvestsRouter);
+app.use("/api/v1/notifications", notificationsRouter);
+app.use("/api/v1/devices", devicesRouter);
+app.use("/api/v1/admin", adminRouter);
+app.use(errorHandler);

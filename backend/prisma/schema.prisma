@@ -1,0 +1,237 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  FARMER
+  COOP_MANAGER
+  BUYER
+  ADMIN
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+  SUSPENDED
+}
+
+enum MembershipRole {
+  MEMBER
+  MANAGER
+}
+
+enum MembershipStatus {
+  PENDING
+  ACTIVE
+  REMOVED
+}
+
+enum CropCondition {
+  EXCELLENT
+  GOOD
+  FAIR
+  POOR
+}
+
+enum BuyerType {
+  RESTAURANT
+  WHOLESALER
+  RETAILER
+  PUBLIC_MARKET
+  LGU_PROGRAM
+  OTHER
+}
+
+enum NotificationType {
+  SYSTEM_ANNOUNCEMENT
+  ACCOUNT_VERIFIED
+  MEMBERSHIP_UPDATE
+  HARVEST_SYNC
+  SPOILAGE_ALERT
+  BUYER_INQUIRY
+  INQUIRY_RESPONSE
+  FORECAST_UPDATE
+}
+
+enum DevicePlatform {
+  ANDROID
+  IOS
+  WEB
+}
+
+model User {
+  id String @id @db.Uuid
+  email String @unique
+  fullName String @map("full_name")
+  phone String?
+  role UserRole
+  verificationStatus VerificationStatus @default(PENDING) @map("verification_status")
+  preferredLocale String @default("en") @map("preferred_locale")
+  avatarPath String? @map("avatar_path")
+  dataPrivacyConsentAt DateTime? @map("data_privacy_consent_at") @db.Timestamptz
+  isActive Boolean @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  farmerProfile FarmerProfile?
+  buyerProfile BuyerProfile?
+  memberships CooperativeMembership[]
+  notifications Notification[]
+  deviceTokens DeviceToken[]
+  @@map("users")
+}
+
+model FarmerProfile {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @unique @map("user_id") @db.Uuid
+  farmName String? @map("farm_name")
+  farmSizeHa Decimal? @map("farm_size_ha") @db.Decimal(8, 2)
+  regionCode String? @map("region_code")
+  provinceCode String? @map("province_code")
+  cityMunCode String? @map("city_mun_code")
+  barangayCode String? @map("barangay_code")
+  latitude Decimal? @db.Decimal(9, 6)
+  longitude Decimal? @db.Decimal(9, 6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  harvests HarvestRecord[]
+  @@map("farmer_profiles")
+}
+
+model BuyerProfile {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @unique @map("user_id") @db.Uuid
+  businessName String @map("business_name")
+  buyerType BuyerType @map("buyer_type")
+  businessPermitNo String? @map("business_permit_no")
+  regionCode String? @map("region_code")
+  provinceCode String? @map("province_code")
+  cityMunCode String? @map("city_mun_code")
+  barangayCode String? @map("barangay_code")
+  latitude Decimal? @db.Decimal(9, 6)
+  longitude Decimal? @db.Decimal(9, 6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@map("buyer_profiles")
+}
+
+model Cooperative {
+  id String @id @default(uuid()) @db.Uuid
+  name String
+  cdaRegistrationNo String? @unique @map("cda_registration_no")
+  verificationStatus VerificationStatus @default(PENDING) @map("verification_status")
+  regionCode String? @map("region_code")
+  provinceCode String? @map("province_code")
+  cityMunCode String? @map("city_mun_code")
+  barangayCode String? @map("barangay_code")
+  latitude Decimal? @db.Decimal(9, 6)
+  longitude Decimal? @db.Decimal(9, 6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  memberships CooperativeMembership[]
+  harvests HarvestRecord[]
+  @@map("cooperatives")
+}
+
+model CooperativeMembership {
+  id String @id @default(uuid()) @db.Uuid
+  cooperativeId String @map("cooperative_id") @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  membershipRole MembershipRole @default(MEMBER) @map("membership_role")
+  status MembershipStatus @default(PENDING)
+  approvedBy String? @map("approved_by") @db.Uuid
+  approvedAt DateTime? @map("approved_at") @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  cooperative Cooperative @relation(fields: [cooperativeId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([cooperativeId, userId])
+  @@index([userId])
+  @@map("cooperative_memberships")
+}
+
+model Crop {
+  id String @id @default(uuid()) @db.Uuid
+  nameEn String @unique @map("name_en")
+  nameFil String? @map("name_fil")
+  category String
+  isActive Boolean @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  units CropUnitConversion[]
+  harvests HarvestRecord[]
+  @@map("crop_catalog")
+}
+
+model CropUnitConversion {
+  id String @id @default(uuid()) @db.Uuid
+  cropId String @map("crop_id") @db.Uuid
+  unitName String @map("unit_name")
+  kgPerUnit Decimal @map("kg_per_unit") @db.Decimal(8, 2)
+  crop Crop @relation(fields: [cropId], references: [id], onDelete: Cascade)
+  @@unique([cropId, unitName])
+  @@map("crop_unit_conversions")
+}
+
+model HarvestRecord {
+  id String @id @db.Uuid
+  farmerId String @map("farmer_id") @db.Uuid
+  cooperativeId String? @map("cooperative_id") @db.Uuid
+  cropId String @map("crop_id") @db.Uuid
+  quantityKg Decimal @map("quantity_kg") @db.Decimal(10, 2)
+  enteredQuantity Decimal? @map("entered_quantity") @db.Decimal(10, 2)
+  enteredUnit String? @map("entered_unit")
+  harvestedAt DateTime @map("harvested_at") @db.Timestamptz
+  availableFrom DateTime? @map("available_from") @db.Timestamptz
+  condition CropCondition
+  remarks String?
+  clientCreatedAt DateTime @map("client_created_at") @db.Timestamptz
+  clientUpdatedAt DateTime @map("client_updated_at") @db.Timestamptz
+  serverReceivedAt DateTime @default(now()) @map("server_received_at") @db.Timestamptz
+  rowVersion Int @default(1) @map("row_version")
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz
+  createdBy String? @map("created_by") @db.Uuid
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  farmer FarmerProfile @relation(fields: [farmerId], references: [id])
+  cooperative Cooperative? @relation(fields: [cooperativeId], references: [id])
+  crop Crop @relation(fields: [cropId], references: [id])
+  @@index([farmerId, harvestedAt])
+  @@index([cooperativeId, cropId])
+  @@map("harvest_records")
+}
+
+model Notification {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  type NotificationType
+  title String
+  body String
+  payload Json?
+  locale String?
+  readAt DateTime? @map("read_at") @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, readAt])
+  @@map("notifications")
+}
+
+model DeviceToken {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  token String
+  platform DevicePlatform
+  isActive Boolean @default(true) @map("is_active")
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, token])
+  @@map("device_tokens")
+}
