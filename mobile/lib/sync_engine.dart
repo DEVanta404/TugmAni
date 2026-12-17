@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'database.dart';
 import 'sync_hardening.dart';
@@ -33,6 +34,39 @@ class SyncEngine {
       connectTimeout: const Duration(seconds: 10),
       receiveTimeout: const Duration(seconds: 20),
     ));
+    var refreshAttempted = false;
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onError: (error, handler) async {
+          if (error.response?.statusCode != 401 || refreshAttempted) {
+            handler.next(error);
+            return;
+          }
+          refreshAttempted = true;
+          try {
+            final response =
+                await Supabase.instance.client.auth.refreshSession();
+            final session = response.session;
+            if (session == null) {
+              handler.next(error);
+              return;
+            }
+            error.requestOptions.headers['Authorization'] =
+                'Bearer ${session.accessToken}';
+            try {
+              final retried = await dio.fetch(error.requestOptions);
+              handler.resolve(retried);
+              return;
+            } on DioException catch (retryError) {
+              handler.next(retryError);
+              return;
+            }
+          } on Exception {
+            handler.next(error);
+          }
+        },
+      ),
+    );
     var itemsSent = 0;
     var applied = 0;
     var duplicate = 0;
@@ -140,13 +174,16 @@ class SyncEngine {
               rejected++;
               final error = item['error'];
               final errorMap = error is Map
-                  ? error.map((key, value) => MapEntry('$key', value))
+                  ? error
+                      .map((key, value) =>
+                          MapEntry('$key', value))
+                      .cast<String, dynamic>()
                   : null;
               final code = errorMap?['code'] as String?;
               final kind = code == 'UNAUTHENTICATED'
                   ? SyncErrorKind.auth
                   : classifySyncError(
-                      serverError: errorMap?.cast<String, dynamic>(),
+                      serverError: errorMap,
                     );
               if (kind == SyncErrorKind.retryable) {
                 final local = await (database.select(database.harvestRecords)
@@ -209,12 +246,15 @@ class SyncEngine {
           '/api/v1/harvests/changes',
           queryParameters: {
             'limit': 100,
-            if (cursor != null) 'cursor': cursor,
+            'cursor': cursor,
           },
         );
         final records = (response.data['data'] as List).cast<Map>();
         await database.transaction(() async {
-          for (final server in records) {
+          for (final rawServer in records) {
+            final server = rawServer
+                .map((key, value) => MapEntry('$key', value))
+                .cast<String, dynamic>();
             final id = server['id'] as String;
             final local = await (database.select(database.harvestRecords)
                   ..where((row) => row.id.equals(id)))

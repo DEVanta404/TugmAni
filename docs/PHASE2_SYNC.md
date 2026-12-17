@@ -8,6 +8,7 @@
 - Every change is processed in an independent Prisma transaction.
 - `upsert` creates a record at `baseVersion = 0` and updates records at the current server version.
 - `delete` performs a soft delete.
+- Each applied change may store `last_change_hash`; replayed updates/deletes are treated as duplicates before stale-version conflict logic.
 - Server-derived values include ownership, cooperative membership, and kilogram quantity.
 
 ### Per-item status

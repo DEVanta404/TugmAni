@@ -53,6 +53,14 @@ class AppProfile {
     role: json['role'] as String,
     verificationStatus: json['verificationStatus'] as String,
   );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'email': email,
+        'fullName': fullName,
+        'role': role,
+        'verificationStatus': verificationStatus,
+      };
 }
 
 class ApiException implements Exception {

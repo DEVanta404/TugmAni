@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'auth_service.dart';
@@ -115,6 +117,7 @@ class AuthGate extends StatefulWidget {
 
 class _AuthGateState extends State<AuthGate> {
   final _api = TugmaniApi();
+  final _secureStorage = const FlutterSecureStorage();
   final _profileLoads = <String, Future<void>>{};
   StreamSubscription<AuthState>? _authSubscription;
   Session? _session;
@@ -176,6 +179,18 @@ class _AuthGateState extends State<AuthGate> {
     }
   }
 
+  Future<void> _restoreCachedProfile() async {
+    try {
+      final raw = await _secureStorage.read(key: 'tugmani_cached_profile');
+      if (raw == null) return;
+      final profile =
+          AppProfile.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      if (mounted) setState(() => _profile = profile);
+    } on Exception {
+      // Keep the session and allow a later network profile refresh.
+    }
+  }
+
   Future<void> _performProfileLoad(Session session) async {
     if (mounted) {
       setState(() {
@@ -187,10 +202,21 @@ class _AuthGateState extends State<AuthGate> {
     AppProfile? profile;
     try {
       profile = await _api.getCurrentProfile(session.accessToken);
+      await _secureStorage.write(
+        key: 'tugmani_cached_profile',
+        value: jsonEncode(profile.toJson()),
+      );
       if (mounted) setState(() => _profile = profile);
     } on ApiException catch (error) {
       if (error.code != 'PROFILE_NOT_FOUND') {
-        if (mounted) setState(() => _error = error.message);
+        if (error.status == 401 ||
+            error.code == 'ACCOUNT_INACTIVE' ||
+            error.code == 'ACCOUNT_SUSPENDED') {
+          await Supabase.instance.client.auth.signOut();
+        } else {
+          await _restoreCachedProfile();
+          if (mounted) setState(() => _error = 'Connect to refresh your session.');
+        }
         return;
       }
       final draft = _registrationDraft;
@@ -220,8 +246,12 @@ class _AuthGateState extends State<AuthGate> {
       } else if (mounted) {
         setState(() => _needsProfile = true);
       }
-    } on Exception catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+    } on Exception {
+      await _restoreCachedProfile();
+      if (mounted) {
+        setState(() => _error =
+            'Connect to refresh your session. Offline harvest entry is available.');
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -301,7 +331,10 @@ class _AuthGateState extends State<AuthGate> {
     if (_loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    if (_error != null && _session != null && !_needsProfile) {
+    if (_error != null &&
+        _session != null &&
+        !_needsProfile &&
+        _profile == null) {
       return Scaffold(
         body: SafeArea(
           child: Center(

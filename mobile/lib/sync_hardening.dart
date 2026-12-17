@@ -12,13 +12,6 @@ SyncErrorKind classifySyncError({
 }) {
   final code = statusCode ??
       dioException?.response?.statusCode;
-  if (dioException?.type == DioExceptionType.connectionError ||
-      dioException?.type == DioExceptionType.connectionTimeout ||
-      dioException?.type == DioExceptionType.receiveTimeout ||
-      dioException?.type == DioExceptionType.sendTimeout ||
-      dioException?.type == DioExceptionType.unknown) {
-    return SyncErrorKind.retryable;
-  }
   if (code == 401) return SyncErrorKind.auth;
   if (code == 408 || code == 429 || (code != null && code >= 500)) {
     return SyncErrorKind.retryable;
@@ -29,6 +22,13 @@ SyncErrorKind classifySyncError({
       code == 422 ||
       serverError != null) {
     return SyncErrorKind.permanent;
+  }
+  if (dioException?.type == DioExceptionType.connectionError ||
+      dioException?.type == DioExceptionType.connectionTimeout ||
+      dioException?.type == DioExceptionType.receiveTimeout ||
+      dioException?.type == DioExceptionType.sendTimeout ||
+      dioException?.type == DioExceptionType.unknown) {
+    return SyncErrorKind.retryable;
   }
   return SyncErrorKind.retryable;
 }

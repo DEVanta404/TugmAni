@@ -28,6 +28,193 @@ class MobileWorkbench extends StatefulWidget {
   State<MobileWorkbench> createState() => _MobileWorkbenchState();
 }
 
+class ConflictScreen extends StatefulWidget {
+  const ConflictScreen({
+    super.key,
+    required this.database,
+    required this.records,
+    required this.onResolved,
+  });
+
+  final AppDatabase database;
+  final List<HarvestRecord> records;
+  final Future<void> Function() onResolved;
+
+  @override
+  State<ConflictScreen> createState() => _ConflictScreenState();
+}
+
+class _ConflictScreenState extends State<ConflictScreen> {
+  late List<HarvestRecord> _records = List.of(widget.records);
+
+  Future<void> _reload() async {
+    final records = await (widget.database.select(widget.database.harvestRecords)
+          ..where((row) => row.syncStatus.equals('CONFLICT')))
+        .get();
+    if (!mounted) return;
+    setState(() => _records = records);
+  }
+
+  Future<void> _keepMine(HarvestRecord local) async {
+    final server = local.conflictServerJson == null
+        ? null
+        : jsonDecode(local.conflictServerJson!) as Map<String, dynamic>;
+    final rowVersion = server?['rowVersion'] as int? ?? local.rowVersion;
+    await (widget.database.update(widget.database.harvestRecords)
+          ..where((row) => row.id.equals(local.id)))
+        .write(HarvestRecordsCompanion(
+      baseVersion: Value(rowVersion),
+      syncStatus: const Value('PENDING'),
+      isDeleted: const Value(false),
+      deletedAt: const Value(null),
+      conflictServerJson: const Value(null),
+      lastError: const Value(null),
+    ));
+    await widget.onResolved();
+    await _reload();
+  }
+
+  Future<void> _useServer(HarvestRecord local) async {
+    final server = local.conflictServerJson == null
+        ? null
+        : jsonDecode(local.conflictServerJson!) as Map<String, dynamic>;
+    if (server == null) return;
+    final deletedAt = server['deletedAt'] == null
+        ? null
+        : DateTime.parse(server['deletedAt'] as String);
+    await (widget.database.update(widget.database.harvestRecords)
+          ..where((row) => row.id.equals(local.id)))
+        .write(HarvestRecordsCompanion(
+      cropId: Value(server['cropId'] as String),
+      quantityKg: Value((server['quantityKg'] as num).toDouble()),
+      enteredQuantity:
+          Value((server['enteredQuantity'] as num?)?.toDouble()),
+      enteredUnit: Value(server['enteredUnit'] as String?),
+      harvestedAt: Value(DateTime.parse(server['harvestedAt'] as String)),
+      availableFrom: Value(
+        server['availableFrom'] == null
+            ? null
+            : DateTime.parse(server['availableFrom'] as String),
+      ),
+      condition: Value(server['condition'] as String),
+      remarks: Value(server['remarks'] as String?),
+      rowVersion: Value(server['rowVersion'] as int),
+      baseVersion: Value(server['rowVersion'] as int),
+      deletedAt: Value(deletedAt),
+      isDeleted: Value(deletedAt != null),
+      syncStatus: const Value('SYNCED'),
+      conflictServerJson: const Value(null),
+      lastError: const Value(null),
+    ));
+    await widget.onResolved();
+    await _reload();
+  }
+
+  Widget _field({
+    required String label,
+    required Object? localValue,
+    required Object? serverValue,
+  }) {
+    final differs = localValue?.toString() != serverValue?.toString();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: differs ? Colors.amber.withValues(alpha: 0.18) : null,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
+          Text('Your version: ${localValue ?? '-'}'),
+          Text('Server version: ${serverValue ?? '-'}'),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Resolve conflicts')),
+        body: _records.isEmpty
+            ? const Center(child: Text('No conflicts remain.'))
+            : ListView.builder(
+                padding: const EdgeInsets.all(16),
+                itemCount: _records.length,
+                itemBuilder: (context, index) {
+                  final local = _records[index];
+                  final server = local.conflictServerJson == null
+                      ? <String, dynamic>{}
+                      : jsonDecode(local.conflictServerJson!)
+                          as Map<String, dynamic>;
+                  return Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'Harvest ${local.id}',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 12),
+                          _field(
+                            label: 'Crop',
+                            localValue: local.cropId,
+                            serverValue: server['cropId'],
+                          ),
+                          _field(
+                            label: 'Quantity',
+                            localValue: '${local.quantityKg} kg',
+                            serverValue: '${server['quantityKg'] ?? '-'} kg',
+                          ),
+                          _field(
+                            label: 'Harvest date',
+                            localValue: local.harvestedAt,
+                            serverValue: server['harvestedAt'],
+                          ),
+                          _field(
+                            label: 'Condition',
+                            localValue: local.condition,
+                            serverValue: server['condition'],
+                          ),
+                          _field(
+                            label: 'Remarks',
+                            localValue: local.remarks,
+                            serverValue: server['remarks'],
+                          ),
+                          _field(
+                            label: 'Deleted',
+                            localValue: local.isDeleted,
+                            serverValue: server['deletedAt'] != null,
+                          ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton(
+                                  onPressed: () => unawaited(_keepMine(local)),
+                                  child: const Text('Keep mine'),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: FilledButton(
+                                  onPressed: () => unawaited(_useServer(local)),
+                                  child: const Text('Use server'),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+      );
+}
+
 class _MobileWorkbenchState extends State<MobileWorkbench>
     with WidgetsBindingObserver {
   final _api = TugmaniApi();
@@ -119,6 +306,7 @@ class _MobileWorkbenchState extends State<MobileWorkbench>
                 mode: InsertMode.insertOrReplace,
               );
         }
+
       }
     });
   }
