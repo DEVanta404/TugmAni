@@ -7,6 +7,38 @@ import { validate } from "../middleware/validate.js";
 export const usersRouter = Router();
 usersRouter.use(authenticate);
 
+usersRouter.get("/", async (req, res, next) => {
+  try {
+    const user = req.authUser!;
+    const memberships = user.role === "FARMER"
+      ? await prisma.cooperativeMembership.findMany({
+          where: {
+            userId: user.id,
+            status: { in: ["ACTIVE", "PENDING"] }
+          },
+          include: {
+            cooperative: {
+              select: { id: true, name: true, verificationStatus: true }
+            }
+          },
+          orderBy: { updatedAt: "desc" }
+        })
+      : [];
+    const farmerProfile = user.role === "FARMER"
+      ? await prisma.farmerProfile.findUnique({ where: { userId: user.id } })
+      : null;
+    res.json({
+      data: {
+        user,
+        farmerProfile,
+        memberships
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 const updateProfileSchema = z.object({
   fullName: z.string().trim().min(2).max(120).optional(),
   phone: z.string().trim().max(40).nullable().optional()

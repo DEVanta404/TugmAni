@@ -31,17 +31,113 @@ class HarvestRecords extends Table {
   DateTimeColumn get updatedAt => dateTime().named('updated_at')();
   TextColumn get syncStatus =>
       text().named('sync_status').withDefault(const Constant('pending'))();
+  IntColumn get baseVersion =>
+      integer().named('base_version').withDefault(const Constant(0))();
+  IntColumn get attemptCount =>
+      integer().named('attempt_count').withDefault(const Constant(0))();
+  DateTimeColumn get nextRetryAt =>
+      dateTime().nullable().named('next_retry_at')();
+  TextColumn get lastError => text().nullable().named('last_error')();
+  BoolColumn get isDeleted =>
+      boolean().named('is_deleted').withDefault(const Constant(false))();
+  TextColumn get conflictServerJson =>
+      text().nullable().named('conflict_server_json')();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
 
-@DriftDatabase(tables: [HarvestRecords])
+class Crops extends Table {
+  TextColumn get id => text()();
+  TextColumn get nameEn => text().named('name_en')();
+  TextColumn get nameFil => text().nullable().named('name_fil')();
+  TextColumn get category => text()();
+  BoolColumn get isActive =>
+      boolean().named('is_active').withDefault(const Constant(true))();
+  DateTimeColumn get updatedAt => dateTime().named('updated_at')();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class CropUnitConversions extends Table {
+  TextColumn get id => text()();
+  TextColumn get cropId => text().named('crop_id')();
+  TextColumn get unitName => text().named('unit_name')();
+  RealColumn get kgPerUnit => real().named('kg_per_unit')();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class SyncMeta extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {key};
+}
+
+class SyncLogs extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  DateTimeColumn get startedAt => dateTime().named('started_at')();
+  IntColumn get itemsSent => integer().named('items_sent')();
+  IntColumn get applied => integer()();
+  IntColumn get duplicate => integer()();
+  IntColumn get conflict => integer()();
+  IntColumn get rejected => integer()();
+  IntColumn get failed => integer()();
+  IntColumn get durationMs => integer().named('duration_ms')();
+}
+
+@DriftDatabase(tables: [
+  HarvestRecords,
+  Crops,
+  CropUnitConversions,
+  SyncMeta,
+  SyncLogs,
+])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (migrator) => migrator.createAll(),
+        onUpgrade: (migrator, from, to) async {
+          if (from == 1) {
+            await migrator.createTable(crops);
+            await migrator.createTable(cropUnitConversions);
+            await migrator.createTable(syncMeta);
+            await migrator.createTable(syncLogs);
+            await migrator.addColumn(harvestRecords, harvestRecords.baseVersion);
+            await migrator.addColumn(harvestRecords, harvestRecords.attemptCount);
+            await migrator.addColumn(harvestRecords, harvestRecords.nextRetryAt);
+            await migrator.addColumn(harvestRecords, harvestRecords.lastError);
+            await migrator.addColumn(harvestRecords, harvestRecords.isDeleted);
+            await migrator.addColumn(harvestRecords, harvestRecords.conflictServerJson);
+          }
+        },
+      );
+
+  Future<void> resetStaleSynchronizing() async {
+    await (update(harvestRecords)
+          ..where((row) => row.syncStatus.equals('SYNCHRONIZING')))
+        .write(const HarvestRecordsCompanion(syncStatus: Value('PENDING')));
+  }
+
+  Future<void> manualRetryAll() async {
+    await (update(harvestRecords)
+          ..where((row) => row.syncStatus.equals('FAILED')))
+        .write(const HarvestRecordsCompanion(
+      syncStatus: Value('PENDING'),
+      attemptCount: Value(0),
+      nextRetryAt: Value(null),
+      lastError: Value(null),
+    ));
+  }
 }
 
 LazyDatabase _openConnection() {

@@ -22,6 +22,7 @@ app.use(rateLimit({ windowMs: 60_000, limit: 100, standardHeaders: "draft-7", le
 
 app.get("/health", (_req, res) => res.json({ status: "ok", service: "tugmani-api" }));
 app.use("/api/v1/auth", rateLimit({ windowMs: 60_000, limit: 20 }), authRouter);
+app.use("/api/v1/me", usersRouter);
 app.use("/api/v1/users", usersRouter);
 app.use("/api/v1/cooperatives", cooperativesRouter);
 app.use("/api/v1/memberships", membershipsRouter);

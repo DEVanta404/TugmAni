@@ -1,8 +1,14 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:drift/drift.dart' hide Column;
+import 'package:uuid/uuid.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 
 import 'auth_service.dart';
+import 'database.dart';
+import 'sync_engine.dart';
 
 class MobileWorkbench extends StatefulWidget {
   const MobileWorkbench({
@@ -10,23 +16,30 @@ class MobileWorkbench extends StatefulWidget {
     required this.profile,
     required this.accessToken,
     required this.onSignOut,
+    required this.database,
   });
 
   final AppProfile profile;
   final String accessToken;
   final Future<void> Function() onSignOut;
+  final AppDatabase database;
 
   @override
   State<MobileWorkbench> createState() => _MobileWorkbenchState();
 }
 
-class _MobileWorkbenchState extends State<MobileWorkbench> {
+class _MobileWorkbenchState extends State<MobileWorkbench>
+    with WidgetsBindingObserver {
   final _api = TugmaniApi();
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
   final _quantityController = TextEditingController();
   final _cooperativeNameController = TextEditingController();
   int _index = 0;
   bool _loading = true;
   bool _busy = false;
+  bool _syncBusy = false;
+  int _conflictCount = 0;
+  int _failedCount = 0;
   String? _error;
   String? _message;
   String? _selectedCropId;
@@ -48,14 +61,194 @@ class _MobileWorkbenchState extends State<MobileWorkbench> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_initialLoad());
+    _connectivitySubscription =
+        Connectivity().onConnectivityChanged.listen((results) {
+      if (results.any((result) => result != ConnectivityResult.none)) {
+        unawaited(_syncNow());
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_syncNow());
+    }
   }
 
   Future<void> _initialLoad() async {
     try {
       await _refresh();
+      await _syncNow();
     } on Exception catch (error) {
       if (mounted) setState(() => _error = error.toString());
+    }
+  }
+
+  Future<void> _cacheCrops(List<Map<String, dynamic>> crops) async {
+    await widget.database.delete(widget.database.crops).go();
+    await widget.database.delete(widget.database.cropUnitConversions).go();
+    await widget.database.transaction(() async {
+      for (final crop in crops) {
+        final id = crop['id'] as String;
+        await widget.database.into(widget.database.crops).insert(
+              CropsCompanion.insert(
+                id: id,
+                nameEn: crop['nameEn'] as String,
+                nameFil: Value(crop['nameFil'] as String?),
+                category: crop['category'] as String,
+                isActive: Value(crop['isActive'] == true),
+                updatedAt: DateTime.parse(crop['updatedAt'] as String),
+              ),
+              mode: InsertMode.insertOrReplace,
+            );
+        for (final unit in (crop['units'] as List? ?? const [])) {
+          final conversion = unit as Map<String, dynamic>;
+          await widget.database
+              .into(widget.database.cropUnitConversions)
+              .insert(
+                CropUnitConversionsCompanion.insert(
+                  id: conversion['id'] as String,
+                  cropId: id,
+                  unitName: conversion['unitName'] as String,
+                  kgPerUnit:
+                      (conversion['kgPerUnit'] as num).toDouble(),
+                ),
+                mode: InsertMode.insertOrReplace,
+              );
+        }
+      }
+    });
+  }
+
+  Future<void> _loadCachedCrops() async {
+    final cached = await widget.database
+        .select(widget.database.crops)
+        .get();
+    if (!mounted) return;
+    setState(() {
+      _crops = cached
+          .where((crop) => crop.isActive)
+          .map((crop) => <String, dynamic>{
+                'id': crop.id,
+                'nameEn': crop.nameEn,
+                'nameFil': crop.nameFil,
+                'category': crop.category,
+                'isActive': crop.isActive,
+                'updatedAt': crop.updatedAt.toIso8601String(),
+              })
+          .toList();
+      _selectedCropId ??= _crops.isEmpty ? null : _crops.first['id'] as String;
+    });
+  }
+
+  Future<void> _loadCachedHarvests() async {
+    final cached = await (widget.database.select(widget.database.harvestRecords)
+          ..where((row) => row.isDeleted.equals(false))
+          ..orderBy([
+            (row) =>
+                OrderingTerm(expression: row.harvestedAt, mode: OrderingMode.desc),
+          ]))
+        .get();
+    if (!mounted) return;
+    setState(() {
+      _conflictCount =
+          cached.where((record) => record.syncStatus == 'CONFLICT').length;
+      _failedCount =
+          cached.where((record) => record.syncStatus == 'FAILED').length;
+      _harvests = cached
+          .map((record) => <String, dynamic>{
+                'id': record.id,
+                'quantityKg': record.quantityKg,
+                'condition': record.condition,
+                'harvestedAt': record.harvestedAt.toUtc().toIso8601String(),
+                'rowVersion': record.rowVersion,
+                'syncStatus': record.syncStatus,
+                'conflictServerJson': record.conflictServerJson,
+                'crop': _crops
+                    .cast<Map<String, dynamic>?>()
+                    .firstWhere(
+                      (crop) => crop?['id'] == record.cropId,
+                      orElse: () => null,
+                    ),
+              })
+          .toList();
+    });
+  }
+
+  Future<void> _cacheHarvests(List<Map<String, dynamic>> harvests) async {
+    await widget.database.transaction(() async {
+      for (final record in harvests) {
+        if (record['deletedAt'] != null) continue;
+        final id = record['id'] as String;
+        final local = await (widget.database.select(widget.database.harvestRecords)
+              ..where((row) => row.id.equals(id)))
+            .getSingleOrNull();
+        if (local != null &&
+            (local.syncStatus == 'PENDING' ||
+                local.syncStatus == 'SYNCHRONIZING' ||
+                local.syncStatus == 'CONFLICT')) {
+          continue;
+        }
+        await widget.database.into(widget.database.harvestRecords).insert(
+              HarvestRecordsCompanion.insert(
+                id: id,
+                farmerId: record['farmerId'] as String? ?? widget.profile.id,
+                cooperativeId: Value(record['cooperativeId'] as String?),
+                cropId: record['cropId'] as String,
+                quantityKg: (record['quantityKg'] as num).toDouble(),
+                enteredQuantity:
+                    Value((record['enteredQuantity'] as num?)?.toDouble()),
+                enteredUnit: Value(record['enteredUnit'] as String?),
+                harvestedAt: DateTime.parse(record['harvestedAt'] as String),
+                availableFrom: Value(
+                  record['availableFrom'] == null
+                      ? null
+                      : DateTime.parse(record['availableFrom'] as String),
+                ),
+                condition: record['condition'] as String,
+                remarks: Value(record['remarks'] as String?),
+                clientCreatedAt: DateTime.parse(
+                  record['clientCreatedAt'] as String,
+                ),
+                clientUpdatedAt: DateTime.parse(
+                  record['clientUpdatedAt'] as String,
+                ),
+                serverReceivedAt: DateTime.parse(
+                  record['serverReceivedAt'] as String,
+                ),
+                rowVersion: Value(record['rowVersion'] as int),
+                deletedAt: const Value(null),
+                createdBy: Value(record['createdBy'] as String?),
+                updatedAt: DateTime.parse(record['updatedAt'] as String),
+                syncStatus: const Value('SYNCED'),
+                baseVersion: Value(record['rowVersion'] as int),
+                isDeleted: const Value(false),
+              ),
+              mode: InsertMode.insertOrReplace,
+            );
+      }
+    });
+  }
+
+  Future<void> _syncNow() async {
+    if (_syncBusy) return;
+    setState(() => _syncBusy = true);
+    try {
+      final engine = SyncEngine(
+        database: widget.database,
+        baseUrl: apiBaseUrl.replaceFirst('/api/v1', ''),
+        accessToken: widget.accessToken,
+      );
+      await engine.run();
+      await _loadCachedCrops();
+      await _loadCachedHarvests();
+    } catch (_) {
+      // Network and authentication failures leave the local outbox intact.
+    } finally {
+      if (mounted) setState(() => _syncBusy = false);
     }
   }
 
@@ -66,16 +259,29 @@ class _MobileWorkbenchState extends State<MobileWorkbench> {
     });
     try {
       if (widget.profile.role == 'FARMER') {
-        final crops = await _api.getCrops(widget.accessToken);
-        final cooperatives = await _api.getCooperatives(widget.accessToken);
-        final memberships = await _api.getMemberships(widget.accessToken);
-        final harvests = await _api.getHarvests(widget.accessToken);
-        if (mounted) {
+        List<Map<String, dynamic>> crops = [];
+        List<Map<String, dynamic>> cooperatives = [];
+        List<Map<String, dynamic>> memberships = [];
+        List<Map<String, dynamic>> harvests = [];
+        var networkLoaded = false;
+        try {
+          crops = await _api.getCrops(widget.accessToken);
+          await _cacheCrops(crops);
+          cooperatives = await _api.getCooperatives(widget.accessToken);
+          memberships = await _api.getMemberships(widget.accessToken);
+          harvests = await _api.getHarvests(widget.accessToken);
+          await _cacheHarvests(harvests);
+          await _loadCachedHarvests();
+          networkLoaded = true;
+        } on Exception {
+          await _loadCachedCrops();
+          await _loadCachedHarvests();
+        }
+        if (mounted && networkLoaded) {
           setState(() {
             _crops = crops.where((crop) => crop['isActive'] == true).toList();
             _cooperatives = cooperatives;
             _memberships = memberships;
-            _harvests = harvests;
             _selectedCropId ??= _crops.isEmpty
                 ? null
                 : _crops.first['id'] as String;
@@ -136,17 +342,37 @@ class _MobileWorkbenchState extends State<MobileWorkbench> {
       );
       return;
     }
-    await _runAction(() async {
-      await _api.createHarvest(widget.accessToken, {
-        'cropId': cropId,
-        if (_selectedCooperativeId != null)
-          'cooperativeId': _selectedCooperativeId,
-        'quantityKg': quantity,
-        'harvestedAt': DateTime.now().toUtc().toIso8601String(),
-        'condition': 'GOOD',
-      });
-      _quantityController.clear();
-    }, 'Harvest recorded.');
+    final now = DateTime.now().toUtc();
+    final id = const Uuid().v4();
+    await widget.database.into(widget.database.harvestRecords).insert(
+          HarvestRecordsCompanion.insert(
+            id: id,
+            farmerId: widget.profile.id,
+            cooperativeId: Value(_selectedCooperativeId),
+            cropId: cropId,
+            quantityKg: quantity,
+            enteredQuantity: Value(quantity),
+            enteredUnit: const Value('kg'),
+            harvestedAt: now,
+            availableFrom: const Value(null),
+            condition: 'GOOD',
+            remarks: const Value(null),
+            clientCreatedAt: now,
+            clientUpdatedAt: now,
+            serverReceivedAt: now,
+            rowVersion: const Value(0),
+            deletedAt: const Value(null),
+            createdBy: Value(widget.profile.id),
+            updatedAt: now,
+            syncStatus: const Value('PENDING'),
+            baseVersion: const Value(0),
+            isDeleted: const Value(false),
+          ),
+        );
+    _quantityController.clear();
+    await _loadCachedHarvests();
+    if (mounted) setState(() => _message = 'Harvest saved offline.');
+    await _syncNow();
   }
 
   Future<void> _editHarvest(Map<String, dynamic> record) async {
@@ -184,19 +410,45 @@ class _MobileWorkbenchState extends State<MobileWorkbench> {
       }
       return;
     }
-    await _runAction(() async {
-      await _api.updateHarvest(widget.accessToken, record['id'] as String, {
-        'rowVersion': record['rowVersion'] as int,
-        'quantityKg': quantity,
-      });
-    }, 'Harvest updated.');
+    final id = record['id'] as String;
+    final now = DateTime.now().toUtc();
+    await (widget.database.update(widget.database.harvestRecords)
+          ..where((row) => row.id.equals(id)))
+        .write(HarvestRecordsCompanion(
+      quantityKg: Value(quantity),
+      enteredQuantity: Value(quantity),
+      enteredUnit: const Value('kg'),
+      clientUpdatedAt: Value(now),
+      updatedAt: Value(now),
+      syncStatus: const Value('PENDING'),
+      isDeleted: const Value(false),
+      baseVersion: Value(record['rowVersion'] as int? ?? 0),
+      lastError: const Value(null),
+    ));
+    await _loadCachedHarvests();
+    if (mounted) setState(() => _message = 'Harvest updated offline.');
+    await _syncNow();
   }
 
   Future<void> _deleteHarvest(String id) async {
-    await _runAction(
-      () => _api.deleteHarvest(widget.accessToken, id),
-      'Harvest deleted.',
-    );
+    final record = await (widget.database.select(widget.database.harvestRecords)
+          ..where((row) => row.id.equals(id)))
+        .getSingleOrNull();
+    final now = DateTime.now().toUtc();
+    await (widget.database.update(widget.database.harvestRecords)
+          ..where((row) => row.id.equals(id)))
+        .write(HarvestRecordsCompanion(
+      isDeleted: const Value(true),
+      deletedAt: Value(now),
+      syncStatus: const Value('PENDING'),
+      clientUpdatedAt: Value(now),
+      updatedAt: Value(now),
+      baseVersion: Value(record?.rowVersion ?? 0),
+      lastError: const Value(null),
+    ));
+    await _loadCachedHarvests();
+    if (mounted) setState(() => _message = 'Harvest deleted offline.');
+    await _syncNow();
   }
 
   Future<void> _requestMembership(String cooperativeId) async {
@@ -240,6 +492,25 @@ class _MobileWorkbenchState extends State<MobileWorkbench> {
     );
   }
 
+  Future<void> _openConflicts() async {
+    final records = await (widget.database.select(widget.database.harvestRecords)
+          ..where((row) => row.syncStatus.equals('CONFLICT')))
+        .get();
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ConflictScreen(
+          database: widget.database,
+          records: records,
+          onResolved: () async {
+            await _loadCachedHarvests();
+            await _syncNow();
+          },
+        ),
+      ),
+    );
+  }
+
   Widget _homePage() => ListView(
     padding: const EdgeInsets.all(20),
     children: [
@@ -252,6 +523,24 @@ class _MobileWorkbenchState extends State<MobileWorkbench> {
       const SizedBox(height: 20),
       if (widget.profile.role == 'FARMER') ...[
         Text('Harvests recorded: ${_harvests.length}'),
+        if (_conflictCount > 0)
+          FilledButton.icon(
+            onPressed: () => unawaited(_openConflicts()),
+            icon: const Icon(Icons.warning_amber),
+            label: Text('$_conflictCount conflict${_conflictCount == 1 ? '' : 's'}'),
+          ),
+        if (_failedCount > 0)
+          OutlinedButton.icon(
+            onPressed: _syncBusy
+                ? null
+                : () async {
+                    await widget.database.manualRetryAll();
+                    await _loadCachedHarvests();
+                    await _syncNow();
+                  },
+            icon: const Icon(Icons.refresh),
+            label: Text('Retry $_failedCount failed'),
+          ),
         Text(
           'Cooperative memberships: ${_memberships.where((item) => item['status'] == 'ACTIVE').length} active',
         ),
@@ -355,8 +644,11 @@ class _MobileWorkbenchState extends State<MobileWorkbench> {
             child: ListTile(
               title: Text('$title · ${record['quantityKg']} kg'),
               subtitle: Text(
-                '${record['condition']} · ${record['harvestedAt']}',
+                '${record['condition']} · ${record['harvestedAt']} · ${record['syncStatus']}',
               ),
+              onTap: record['syncStatus'] == 'CONFLICT'
+                  ? () => unawaited(_openConflicts())
+                  : null,
               trailing: isFarmer
                   ? PopupMenuButton<String>(
                       enabled: !_busy,
@@ -600,6 +892,8 @@ class _MobileWorkbenchState extends State<MobileWorkbench> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _connectivitySubscription?.cancel();
     _api.close();
     _quantityController.dispose();
     _cooperativeNameController.dispose();
@@ -618,7 +912,9 @@ class _MobileWorkbenchState extends State<MobileWorkbench> {
         ),
         IconButton(
           tooltip: 'Refresh',
-          onPressed: _busy ? null : () => unawaited(_initialLoad()),
+          onPressed: _busy || _syncBusy
+              ? null
+              : () => unawaited(_syncNow()),
           icon: const Icon(Icons.refresh),
         ),
       ],

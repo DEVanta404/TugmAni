@@ -33,6 +33,7 @@ Future<void> main() async {
     try {
       database = AppDatabase();
       await database.customSelect('SELECT 1').getSingle();
+      await database.resetStaleSynchronizing();
     } on Exception catch (error) {
       startupError = 'Could not initialize the local database: $error';
       await database?.close();
@@ -351,6 +352,7 @@ class _AuthGateState extends State<AuthGate> {
       profile: profile,
       accessToken: _session!.accessToken,
       onSignOut: _signOut,
+      database: widget.database,
     );
   }
 }

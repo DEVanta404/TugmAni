@@ -142,6 +142,18 @@ membershipsRouter.patch("/:id", requireRole("COOP_MANAGER"), validate(membership
         : { status: "REMOVED" },
       include: membershipResponseInclude
     });
+    if (action === "APPROVE") {
+      const profile = await prisma.farmerProfile.findUnique({
+        where: { userId: membership.userId },
+        select: { id: true }
+      });
+      if (profile) {
+        await prisma.harvestRecord.updateMany({
+          where: { farmerId: profile.id, deletedAt: null },
+          data: { cooperativeId: membership.cooperativeId }
+        });
+      }
+    }
     res.json({ data: updated });
   } catch (error) {
     next(error);

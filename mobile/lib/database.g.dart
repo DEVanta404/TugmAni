@@ -220,6 +220,78 @@ class $HarvestRecordsTable extends HarvestRecords
     requiredDuringInsert: false,
     defaultValue: const Constant('pending'),
   );
+  static const VerificationMeta _baseVersionMeta = const VerificationMeta(
+    'baseVersion',
+  );
+  @override
+  late final GeneratedColumn<int> baseVersion = GeneratedColumn<int>(
+    'base_version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _attemptCountMeta = const VerificationMeta(
+    'attemptCount',
+  );
+  @override
+  late final GeneratedColumn<int> attemptCount = GeneratedColumn<int>(
+    'attempt_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _nextRetryAtMeta = const VerificationMeta(
+    'nextRetryAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> nextRetryAt = GeneratedColumn<DateTime>(
+    'next_retry_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastErrorMeta = const VerificationMeta(
+    'lastError',
+  );
+  @override
+  late final GeneratedColumn<String> lastError = GeneratedColumn<String>(
+    'last_error',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _isDeletedMeta = const VerificationMeta(
+    'isDeleted',
+  );
+  @override
+  late final GeneratedColumn<bool> isDeleted = GeneratedColumn<bool>(
+    'is_deleted',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_deleted" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _conflictServerJsonMeta =
+      const VerificationMeta('conflictServerJson');
+  @override
+  late final GeneratedColumn<String> conflictServerJson =
+      GeneratedColumn<String>(
+        'conflict_server_json',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -241,6 +313,12 @@ class $HarvestRecordsTable extends HarvestRecords
     createdBy,
     updatedAt,
     syncStatus,
+    baseVersion,
+    attemptCount,
+    nextRetryAt,
+    lastError,
+    isDeleted,
+    conflictServerJson,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -409,6 +487,54 @@ class $HarvestRecordsTable extends HarvestRecords
         syncStatus.isAcceptableOrUnknown(data['sync_status']!, _syncStatusMeta),
       );
     }
+    if (data.containsKey('base_version')) {
+      context.handle(
+        _baseVersionMeta,
+        baseVersion.isAcceptableOrUnknown(
+          data['base_version']!,
+          _baseVersionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('attempt_count')) {
+      context.handle(
+        _attemptCountMeta,
+        attemptCount.isAcceptableOrUnknown(
+          data['attempt_count']!,
+          _attemptCountMeta,
+        ),
+      );
+    }
+    if (data.containsKey('next_retry_at')) {
+      context.handle(
+        _nextRetryAtMeta,
+        nextRetryAt.isAcceptableOrUnknown(
+          data['next_retry_at']!,
+          _nextRetryAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_error')) {
+      context.handle(
+        _lastErrorMeta,
+        lastError.isAcceptableOrUnknown(data['last_error']!, _lastErrorMeta),
+      );
+    }
+    if (data.containsKey('is_deleted')) {
+      context.handle(
+        _isDeletedMeta,
+        isDeleted.isAcceptableOrUnknown(data['is_deleted']!, _isDeletedMeta),
+      );
+    }
+    if (data.containsKey('conflict_server_json')) {
+      context.handle(
+        _conflictServerJsonMeta,
+        conflictServerJson.isAcceptableOrUnknown(
+          data['conflict_server_json']!,
+          _conflictServerJsonMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -494,6 +620,30 @@ class $HarvestRecordsTable extends HarvestRecords
         DriftSqlType.string,
         data['${effectivePrefix}sync_status'],
       )!,
+      baseVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}base_version'],
+      )!,
+      attemptCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}attempt_count'],
+      )!,
+      nextRetryAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}next_retry_at'],
+      ),
+      lastError: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_error'],
+      ),
+      isDeleted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_deleted'],
+      )!,
+      conflictServerJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}conflict_server_json'],
+      ),
     );
   }
 
@@ -523,6 +673,12 @@ class HarvestRecord extends DataClass implements Insertable<HarvestRecord> {
   final String? createdBy;
   final DateTime updatedAt;
   final String syncStatus;
+  final int baseVersion;
+  final int attemptCount;
+  final DateTime? nextRetryAt;
+  final String? lastError;
+  final bool isDeleted;
+  final String? conflictServerJson;
   const HarvestRecord({
     required this.id,
     required this.farmerId,
@@ -543,6 +699,12 @@ class HarvestRecord extends DataClass implements Insertable<HarvestRecord> {
     this.createdBy,
     required this.updatedAt,
     required this.syncStatus,
+    required this.baseVersion,
+    required this.attemptCount,
+    this.nextRetryAt,
+    this.lastError,
+    required this.isDeleted,
+    this.conflictServerJson,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -580,6 +742,18 @@ class HarvestRecord extends DataClass implements Insertable<HarvestRecord> {
     }
     map['updated_at'] = Variable<DateTime>(updatedAt);
     map['sync_status'] = Variable<String>(syncStatus);
+    map['base_version'] = Variable<int>(baseVersion);
+    map['attempt_count'] = Variable<int>(attemptCount);
+    if (!nullToAbsent || nextRetryAt != null) {
+      map['next_retry_at'] = Variable<DateTime>(nextRetryAt);
+    }
+    if (!nullToAbsent || lastError != null) {
+      map['last_error'] = Variable<String>(lastError);
+    }
+    map['is_deleted'] = Variable<bool>(isDeleted);
+    if (!nullToAbsent || conflictServerJson != null) {
+      map['conflict_server_json'] = Variable<String>(conflictServerJson);
+    }
     return map;
   }
 
@@ -618,6 +792,18 @@ class HarvestRecord extends DataClass implements Insertable<HarvestRecord> {
           : Value(createdBy),
       updatedAt: Value(updatedAt),
       syncStatus: Value(syncStatus),
+      baseVersion: Value(baseVersion),
+      attemptCount: Value(attemptCount),
+      nextRetryAt: nextRetryAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nextRetryAt),
+      lastError: lastError == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastError),
+      isDeleted: Value(isDeleted),
+      conflictServerJson: conflictServerJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(conflictServerJson),
     );
   }
 
@@ -646,6 +832,14 @@ class HarvestRecord extends DataClass implements Insertable<HarvestRecord> {
       createdBy: serializer.fromJson<String?>(json['createdBy']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       syncStatus: serializer.fromJson<String>(json['syncStatus']),
+      baseVersion: serializer.fromJson<int>(json['baseVersion']),
+      attemptCount: serializer.fromJson<int>(json['attemptCount']),
+      nextRetryAt: serializer.fromJson<DateTime?>(json['nextRetryAt']),
+      lastError: serializer.fromJson<String?>(json['lastError']),
+      isDeleted: serializer.fromJson<bool>(json['isDeleted']),
+      conflictServerJson: serializer.fromJson<String?>(
+        json['conflictServerJson'],
+      ),
     );
   }
   @override
@@ -671,6 +865,12 @@ class HarvestRecord extends DataClass implements Insertable<HarvestRecord> {
       'createdBy': serializer.toJson<String?>(createdBy),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'syncStatus': serializer.toJson<String>(syncStatus),
+      'baseVersion': serializer.toJson<int>(baseVersion),
+      'attemptCount': serializer.toJson<int>(attemptCount),
+      'nextRetryAt': serializer.toJson<DateTime?>(nextRetryAt),
+      'lastError': serializer.toJson<String?>(lastError),
+      'isDeleted': serializer.toJson<bool>(isDeleted),
+      'conflictServerJson': serializer.toJson<String?>(conflictServerJson),
     };
   }
 
@@ -694,6 +894,12 @@ class HarvestRecord extends DataClass implements Insertable<HarvestRecord> {
     Value<String?> createdBy = const Value.absent(),
     DateTime? updatedAt,
     String? syncStatus,
+    int? baseVersion,
+    int? attemptCount,
+    Value<DateTime?> nextRetryAt = const Value.absent(),
+    Value<String?> lastError = const Value.absent(),
+    bool? isDeleted,
+    Value<String?> conflictServerJson = const Value.absent(),
   }) => HarvestRecord(
     id: id ?? this.id,
     farmerId: farmerId ?? this.farmerId,
@@ -720,6 +926,14 @@ class HarvestRecord extends DataClass implements Insertable<HarvestRecord> {
     createdBy: createdBy.present ? createdBy.value : this.createdBy,
     updatedAt: updatedAt ?? this.updatedAt,
     syncStatus: syncStatus ?? this.syncStatus,
+    baseVersion: baseVersion ?? this.baseVersion,
+    attemptCount: attemptCount ?? this.attemptCount,
+    nextRetryAt: nextRetryAt.present ? nextRetryAt.value : this.nextRetryAt,
+    lastError: lastError.present ? lastError.value : this.lastError,
+    isDeleted: isDeleted ?? this.isDeleted,
+    conflictServerJson: conflictServerJson.present
+        ? conflictServerJson.value
+        : this.conflictServerJson,
   );
   HarvestRecord copyWithCompanion(HarvestRecordsCompanion data) {
     return HarvestRecord(
@@ -764,6 +978,20 @@ class HarvestRecord extends DataClass implements Insertable<HarvestRecord> {
       syncStatus: data.syncStatus.present
           ? data.syncStatus.value
           : this.syncStatus,
+      baseVersion: data.baseVersion.present
+          ? data.baseVersion.value
+          : this.baseVersion,
+      attemptCount: data.attemptCount.present
+          ? data.attemptCount.value
+          : this.attemptCount,
+      nextRetryAt: data.nextRetryAt.present
+          ? data.nextRetryAt.value
+          : this.nextRetryAt,
+      lastError: data.lastError.present ? data.lastError.value : this.lastError,
+      isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
+      conflictServerJson: data.conflictServerJson.present
+          ? data.conflictServerJson.value
+          : this.conflictServerJson,
     );
   }
 
@@ -788,13 +1016,19 @@ class HarvestRecord extends DataClass implements Insertable<HarvestRecord> {
           ..write('deletedAt: $deletedAt, ')
           ..write('createdBy: $createdBy, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('syncStatus: $syncStatus')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('baseVersion: $baseVersion, ')
+          ..write('attemptCount: $attemptCount, ')
+          ..write('nextRetryAt: $nextRetryAt, ')
+          ..write('lastError: $lastError, ')
+          ..write('isDeleted: $isDeleted, ')
+          ..write('conflictServerJson: $conflictServerJson')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     farmerId,
     cooperativeId,
@@ -814,7 +1048,13 @@ class HarvestRecord extends DataClass implements Insertable<HarvestRecord> {
     createdBy,
     updatedAt,
     syncStatus,
-  );
+    baseVersion,
+    attemptCount,
+    nextRetryAt,
+    lastError,
+    isDeleted,
+    conflictServerJson,
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -837,7 +1077,13 @@ class HarvestRecord extends DataClass implements Insertable<HarvestRecord> {
           other.deletedAt == this.deletedAt &&
           other.createdBy == this.createdBy &&
           other.updatedAt == this.updatedAt &&
-          other.syncStatus == this.syncStatus);
+          other.syncStatus == this.syncStatus &&
+          other.baseVersion == this.baseVersion &&
+          other.attemptCount == this.attemptCount &&
+          other.nextRetryAt == this.nextRetryAt &&
+          other.lastError == this.lastError &&
+          other.isDeleted == this.isDeleted &&
+          other.conflictServerJson == this.conflictServerJson);
 }
 
 class HarvestRecordsCompanion extends UpdateCompanion<HarvestRecord> {
@@ -860,6 +1106,12 @@ class HarvestRecordsCompanion extends UpdateCompanion<HarvestRecord> {
   final Value<String?> createdBy;
   final Value<DateTime> updatedAt;
   final Value<String> syncStatus;
+  final Value<int> baseVersion;
+  final Value<int> attemptCount;
+  final Value<DateTime?> nextRetryAt;
+  final Value<String?> lastError;
+  final Value<bool> isDeleted;
+  final Value<String?> conflictServerJson;
   final Value<int> rowid;
   const HarvestRecordsCompanion({
     this.id = const Value.absent(),
@@ -881,6 +1133,12 @@ class HarvestRecordsCompanion extends UpdateCompanion<HarvestRecord> {
     this.createdBy = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.syncStatus = const Value.absent(),
+    this.baseVersion = const Value.absent(),
+    this.attemptCount = const Value.absent(),
+    this.nextRetryAt = const Value.absent(),
+    this.lastError = const Value.absent(),
+    this.isDeleted = const Value.absent(),
+    this.conflictServerJson = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   HarvestRecordsCompanion.insert({
@@ -903,6 +1161,12 @@ class HarvestRecordsCompanion extends UpdateCompanion<HarvestRecord> {
     this.createdBy = const Value.absent(),
     required DateTime updatedAt,
     this.syncStatus = const Value.absent(),
+    this.baseVersion = const Value.absent(),
+    this.attemptCount = const Value.absent(),
+    this.nextRetryAt = const Value.absent(),
+    this.lastError = const Value.absent(),
+    this.isDeleted = const Value.absent(),
+    this.conflictServerJson = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        farmerId = Value(farmerId),
@@ -934,6 +1198,12 @@ class HarvestRecordsCompanion extends UpdateCompanion<HarvestRecord> {
     Expression<String>? createdBy,
     Expression<DateTime>? updatedAt,
     Expression<String>? syncStatus,
+    Expression<int>? baseVersion,
+    Expression<int>? attemptCount,
+    Expression<DateTime>? nextRetryAt,
+    Expression<String>? lastError,
+    Expression<bool>? isDeleted,
+    Expression<String>? conflictServerJson,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -956,6 +1226,13 @@ class HarvestRecordsCompanion extends UpdateCompanion<HarvestRecord> {
       if (createdBy != null) 'created_by': createdBy,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (syncStatus != null) 'sync_status': syncStatus,
+      if (baseVersion != null) 'base_version': baseVersion,
+      if (attemptCount != null) 'attempt_count': attemptCount,
+      if (nextRetryAt != null) 'next_retry_at': nextRetryAt,
+      if (lastError != null) 'last_error': lastError,
+      if (isDeleted != null) 'is_deleted': isDeleted,
+      if (conflictServerJson != null)
+        'conflict_server_json': conflictServerJson,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -980,6 +1257,12 @@ class HarvestRecordsCompanion extends UpdateCompanion<HarvestRecord> {
     Value<String?>? createdBy,
     Value<DateTime>? updatedAt,
     Value<String>? syncStatus,
+    Value<int>? baseVersion,
+    Value<int>? attemptCount,
+    Value<DateTime?>? nextRetryAt,
+    Value<String?>? lastError,
+    Value<bool>? isDeleted,
+    Value<String?>? conflictServerJson,
     Value<int>? rowid,
   }) {
     return HarvestRecordsCompanion(
@@ -1002,6 +1285,12 @@ class HarvestRecordsCompanion extends UpdateCompanion<HarvestRecord> {
       createdBy: createdBy ?? this.createdBy,
       updatedAt: updatedAt ?? this.updatedAt,
       syncStatus: syncStatus ?? this.syncStatus,
+      baseVersion: baseVersion ?? this.baseVersion,
+      attemptCount: attemptCount ?? this.attemptCount,
+      nextRetryAt: nextRetryAt ?? this.nextRetryAt,
+      lastError: lastError ?? this.lastError,
+      isDeleted: isDeleted ?? this.isDeleted,
+      conflictServerJson: conflictServerJson ?? this.conflictServerJson,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1066,6 +1355,24 @@ class HarvestRecordsCompanion extends UpdateCompanion<HarvestRecord> {
     if (syncStatus.present) {
       map['sync_status'] = Variable<String>(syncStatus.value);
     }
+    if (baseVersion.present) {
+      map['base_version'] = Variable<int>(baseVersion.value);
+    }
+    if (attemptCount.present) {
+      map['attempt_count'] = Variable<int>(attemptCount.value);
+    }
+    if (nextRetryAt.present) {
+      map['next_retry_at'] = Variable<DateTime>(nextRetryAt.value);
+    }
+    if (lastError.present) {
+      map['last_error'] = Variable<String>(lastError.value);
+    }
+    if (isDeleted.present) {
+      map['is_deleted'] = Variable<bool>(isDeleted.value);
+    }
+    if (conflictServerJson.present) {
+      map['conflict_server_json'] = Variable<String>(conflictServerJson.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1094,7 +1401,1497 @@ class HarvestRecordsCompanion extends UpdateCompanion<HarvestRecord> {
           ..write('createdBy: $createdBy, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('syncStatus: $syncStatus, ')
+          ..write('baseVersion: $baseVersion, ')
+          ..write('attemptCount: $attemptCount, ')
+          ..write('nextRetryAt: $nextRetryAt, ')
+          ..write('lastError: $lastError, ')
+          ..write('isDeleted: $isDeleted, ')
+          ..write('conflictServerJson: $conflictServerJson, ')
           ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CropsTable extends Crops with TableInfo<$CropsTable, Crop> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CropsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameEnMeta = const VerificationMeta('nameEn');
+  @override
+  late final GeneratedColumn<String> nameEn = GeneratedColumn<String>(
+    'name_en',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameFilMeta = const VerificationMeta(
+    'nameFil',
+  );
+  @override
+  late final GeneratedColumn<String> nameFil = GeneratedColumn<String>(
+    'name_fil',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _categoryMeta = const VerificationMeta(
+    'category',
+  );
+  @override
+  late final GeneratedColumn<String> category = GeneratedColumn<String>(
+    'category',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _isActiveMeta = const VerificationMeta(
+    'isActive',
+  );
+  @override
+  late final GeneratedColumn<bool> isActive = GeneratedColumn<bool>(
+    'is_active',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_active" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    nameEn,
+    nameFil,
+    category,
+    isActive,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'crops';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Crop> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name_en')) {
+      context.handle(
+        _nameEnMeta,
+        nameEn.isAcceptableOrUnknown(data['name_en']!, _nameEnMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameEnMeta);
+    }
+    if (data.containsKey('name_fil')) {
+      context.handle(
+        _nameFilMeta,
+        nameFil.isAcceptableOrUnknown(data['name_fil']!, _nameFilMeta),
+      );
+    }
+    if (data.containsKey('category')) {
+      context.handle(
+        _categoryMeta,
+        category.isAcceptableOrUnknown(data['category']!, _categoryMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_categoryMeta);
+    }
+    if (data.containsKey('is_active')) {
+      context.handle(
+        _isActiveMeta,
+        isActive.isAcceptableOrUnknown(data['is_active']!, _isActiveMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Crop map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Crop(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      nameEn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name_en'],
+      )!,
+      nameFil: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name_fil'],
+      ),
+      category: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category'],
+      )!,
+      isActive: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_active'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $CropsTable createAlias(String alias) {
+    return $CropsTable(attachedDatabase, alias);
+  }
+}
+
+class Crop extends DataClass implements Insertable<Crop> {
+  final String id;
+  final String nameEn;
+  final String? nameFil;
+  final String category;
+  final bool isActive;
+  final DateTime updatedAt;
+  const Crop({
+    required this.id,
+    required this.nameEn,
+    this.nameFil,
+    required this.category,
+    required this.isActive,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name_en'] = Variable<String>(nameEn);
+    if (!nullToAbsent || nameFil != null) {
+      map['name_fil'] = Variable<String>(nameFil);
+    }
+    map['category'] = Variable<String>(category);
+    map['is_active'] = Variable<bool>(isActive);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  CropsCompanion toCompanion(bool nullToAbsent) {
+    return CropsCompanion(
+      id: Value(id),
+      nameEn: Value(nameEn),
+      nameFil: nameFil == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nameFil),
+      category: Value(category),
+      isActive: Value(isActive),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory Crop.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Crop(
+      id: serializer.fromJson<String>(json['id']),
+      nameEn: serializer.fromJson<String>(json['nameEn']),
+      nameFil: serializer.fromJson<String?>(json['nameFil']),
+      category: serializer.fromJson<String>(json['category']),
+      isActive: serializer.fromJson<bool>(json['isActive']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'nameEn': serializer.toJson<String>(nameEn),
+      'nameFil': serializer.toJson<String?>(nameFil),
+      'category': serializer.toJson<String>(category),
+      'isActive': serializer.toJson<bool>(isActive),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  Crop copyWith({
+    String? id,
+    String? nameEn,
+    Value<String?> nameFil = const Value.absent(),
+    String? category,
+    bool? isActive,
+    DateTime? updatedAt,
+  }) => Crop(
+    id: id ?? this.id,
+    nameEn: nameEn ?? this.nameEn,
+    nameFil: nameFil.present ? nameFil.value : this.nameFil,
+    category: category ?? this.category,
+    isActive: isActive ?? this.isActive,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  Crop copyWithCompanion(CropsCompanion data) {
+    return Crop(
+      id: data.id.present ? data.id.value : this.id,
+      nameEn: data.nameEn.present ? data.nameEn.value : this.nameEn,
+      nameFil: data.nameFil.present ? data.nameFil.value : this.nameFil,
+      category: data.category.present ? data.category.value : this.category,
+      isActive: data.isActive.present ? data.isActive.value : this.isActive,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Crop(')
+          ..write('id: $id, ')
+          ..write('nameEn: $nameEn, ')
+          ..write('nameFil: $nameFil, ')
+          ..write('category: $category, ')
+          ..write('isActive: $isActive, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, nameEn, nameFil, category, isActive, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Crop &&
+          other.id == this.id &&
+          other.nameEn == this.nameEn &&
+          other.nameFil == this.nameFil &&
+          other.category == this.category &&
+          other.isActive == this.isActive &&
+          other.updatedAt == this.updatedAt);
+}
+
+class CropsCompanion extends UpdateCompanion<Crop> {
+  final Value<String> id;
+  final Value<String> nameEn;
+  final Value<String?> nameFil;
+  final Value<String> category;
+  final Value<bool> isActive;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const CropsCompanion({
+    this.id = const Value.absent(),
+    this.nameEn = const Value.absent(),
+    this.nameFil = const Value.absent(),
+    this.category = const Value.absent(),
+    this.isActive = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CropsCompanion.insert({
+    required String id,
+    required String nameEn,
+    this.nameFil = const Value.absent(),
+    required String category,
+    this.isActive = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       nameEn = Value(nameEn),
+       category = Value(category),
+       updatedAt = Value(updatedAt);
+  static Insertable<Crop> custom({
+    Expression<String>? id,
+    Expression<String>? nameEn,
+    Expression<String>? nameFil,
+    Expression<String>? category,
+    Expression<bool>? isActive,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (nameEn != null) 'name_en': nameEn,
+      if (nameFil != null) 'name_fil': nameFil,
+      if (category != null) 'category': category,
+      if (isActive != null) 'is_active': isActive,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CropsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? nameEn,
+    Value<String?>? nameFil,
+    Value<String>? category,
+    Value<bool>? isActive,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return CropsCompanion(
+      id: id ?? this.id,
+      nameEn: nameEn ?? this.nameEn,
+      nameFil: nameFil ?? this.nameFil,
+      category: category ?? this.category,
+      isActive: isActive ?? this.isActive,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (nameEn.present) {
+      map['name_en'] = Variable<String>(nameEn.value);
+    }
+    if (nameFil.present) {
+      map['name_fil'] = Variable<String>(nameFil.value);
+    }
+    if (category.present) {
+      map['category'] = Variable<String>(category.value);
+    }
+    if (isActive.present) {
+      map['is_active'] = Variable<bool>(isActive.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CropsCompanion(')
+          ..write('id: $id, ')
+          ..write('nameEn: $nameEn, ')
+          ..write('nameFil: $nameFil, ')
+          ..write('category: $category, ')
+          ..write('isActive: $isActive, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CropUnitConversionsTable extends CropUnitConversions
+    with TableInfo<$CropUnitConversionsTable, CropUnitConversion> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CropUnitConversionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _cropIdMeta = const VerificationMeta('cropId');
+  @override
+  late final GeneratedColumn<String> cropId = GeneratedColumn<String>(
+    'crop_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _unitNameMeta = const VerificationMeta(
+    'unitName',
+  );
+  @override
+  late final GeneratedColumn<String> unitName = GeneratedColumn<String>(
+    'unit_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kgPerUnitMeta = const VerificationMeta(
+    'kgPerUnit',
+  );
+  @override
+  late final GeneratedColumn<double> kgPerUnit = GeneratedColumn<double>(
+    'kg_per_unit',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, cropId, unitName, kgPerUnit];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'crop_unit_conversions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CropUnitConversion> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('crop_id')) {
+      context.handle(
+        _cropIdMeta,
+        cropId.isAcceptableOrUnknown(data['crop_id']!, _cropIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_cropIdMeta);
+    }
+    if (data.containsKey('unit_name')) {
+      context.handle(
+        _unitNameMeta,
+        unitName.isAcceptableOrUnknown(data['unit_name']!, _unitNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_unitNameMeta);
+    }
+    if (data.containsKey('kg_per_unit')) {
+      context.handle(
+        _kgPerUnitMeta,
+        kgPerUnit.isAcceptableOrUnknown(data['kg_per_unit']!, _kgPerUnitMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kgPerUnitMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CropUnitConversion map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CropUnitConversion(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      cropId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}crop_id'],
+      )!,
+      unitName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit_name'],
+      )!,
+      kgPerUnit: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}kg_per_unit'],
+      )!,
+    );
+  }
+
+  @override
+  $CropUnitConversionsTable createAlias(String alias) {
+    return $CropUnitConversionsTable(attachedDatabase, alias);
+  }
+}
+
+class CropUnitConversion extends DataClass
+    implements Insertable<CropUnitConversion> {
+  final String id;
+  final String cropId;
+  final String unitName;
+  final double kgPerUnit;
+  const CropUnitConversion({
+    required this.id,
+    required this.cropId,
+    required this.unitName,
+    required this.kgPerUnit,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['crop_id'] = Variable<String>(cropId);
+    map['unit_name'] = Variable<String>(unitName);
+    map['kg_per_unit'] = Variable<double>(kgPerUnit);
+    return map;
+  }
+
+  CropUnitConversionsCompanion toCompanion(bool nullToAbsent) {
+    return CropUnitConversionsCompanion(
+      id: Value(id),
+      cropId: Value(cropId),
+      unitName: Value(unitName),
+      kgPerUnit: Value(kgPerUnit),
+    );
+  }
+
+  factory CropUnitConversion.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CropUnitConversion(
+      id: serializer.fromJson<String>(json['id']),
+      cropId: serializer.fromJson<String>(json['cropId']),
+      unitName: serializer.fromJson<String>(json['unitName']),
+      kgPerUnit: serializer.fromJson<double>(json['kgPerUnit']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'cropId': serializer.toJson<String>(cropId),
+      'unitName': serializer.toJson<String>(unitName),
+      'kgPerUnit': serializer.toJson<double>(kgPerUnit),
+    };
+  }
+
+  CropUnitConversion copyWith({
+    String? id,
+    String? cropId,
+    String? unitName,
+    double? kgPerUnit,
+  }) => CropUnitConversion(
+    id: id ?? this.id,
+    cropId: cropId ?? this.cropId,
+    unitName: unitName ?? this.unitName,
+    kgPerUnit: kgPerUnit ?? this.kgPerUnit,
+  );
+  CropUnitConversion copyWithCompanion(CropUnitConversionsCompanion data) {
+    return CropUnitConversion(
+      id: data.id.present ? data.id.value : this.id,
+      cropId: data.cropId.present ? data.cropId.value : this.cropId,
+      unitName: data.unitName.present ? data.unitName.value : this.unitName,
+      kgPerUnit: data.kgPerUnit.present ? data.kgPerUnit.value : this.kgPerUnit,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CropUnitConversion(')
+          ..write('id: $id, ')
+          ..write('cropId: $cropId, ')
+          ..write('unitName: $unitName, ')
+          ..write('kgPerUnit: $kgPerUnit')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, cropId, unitName, kgPerUnit);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CropUnitConversion &&
+          other.id == this.id &&
+          other.cropId == this.cropId &&
+          other.unitName == this.unitName &&
+          other.kgPerUnit == this.kgPerUnit);
+}
+
+class CropUnitConversionsCompanion extends UpdateCompanion<CropUnitConversion> {
+  final Value<String> id;
+  final Value<String> cropId;
+  final Value<String> unitName;
+  final Value<double> kgPerUnit;
+  final Value<int> rowid;
+  const CropUnitConversionsCompanion({
+    this.id = const Value.absent(),
+    this.cropId = const Value.absent(),
+    this.unitName = const Value.absent(),
+    this.kgPerUnit = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CropUnitConversionsCompanion.insert({
+    required String id,
+    required String cropId,
+    required String unitName,
+    required double kgPerUnit,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       cropId = Value(cropId),
+       unitName = Value(unitName),
+       kgPerUnit = Value(kgPerUnit);
+  static Insertable<CropUnitConversion> custom({
+    Expression<String>? id,
+    Expression<String>? cropId,
+    Expression<String>? unitName,
+    Expression<double>? kgPerUnit,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (cropId != null) 'crop_id': cropId,
+      if (unitName != null) 'unit_name': unitName,
+      if (kgPerUnit != null) 'kg_per_unit': kgPerUnit,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CropUnitConversionsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? cropId,
+    Value<String>? unitName,
+    Value<double>? kgPerUnit,
+    Value<int>? rowid,
+  }) {
+    return CropUnitConversionsCompanion(
+      id: id ?? this.id,
+      cropId: cropId ?? this.cropId,
+      unitName: unitName ?? this.unitName,
+      kgPerUnit: kgPerUnit ?? this.kgPerUnit,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (cropId.present) {
+      map['crop_id'] = Variable<String>(cropId.value);
+    }
+    if (unitName.present) {
+      map['unit_name'] = Variable<String>(unitName.value);
+    }
+    if (kgPerUnit.present) {
+      map['kg_per_unit'] = Variable<double>(kgPerUnit.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CropUnitConversionsCompanion(')
+          ..write('id: $id, ')
+          ..write('cropId: $cropId, ')
+          ..write('unitName: $unitName, ')
+          ..write('kgPerUnit: $kgPerUnit, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SyncMetaTable extends SyncMeta
+    with TableInfo<$SyncMetaTable, SyncMetaData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SyncMetaTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _keyMeta = const VerificationMeta('key');
+  @override
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+    'key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _valueMeta = const VerificationMeta('value');
+  @override
+  late final GeneratedColumn<String> value = GeneratedColumn<String>(
+    'value',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [key, value];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_meta';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SyncMetaData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('key')) {
+      context.handle(
+        _keyMeta,
+        key.isAcceptableOrUnknown(data['key']!, _keyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_keyMeta);
+    }
+    if (data.containsKey('value')) {
+      context.handle(
+        _valueMeta,
+        value.isAcceptableOrUnknown(data['value']!, _valueMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {key};
+  @override
+  SyncMetaData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncMetaData(
+      key: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key'],
+      )!,
+      value: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}value'],
+      ),
+    );
+  }
+
+  @override
+  $SyncMetaTable createAlias(String alias) {
+    return $SyncMetaTable(attachedDatabase, alias);
+  }
+}
+
+class SyncMetaData extends DataClass implements Insertable<SyncMetaData> {
+  final String key;
+  final String? value;
+  const SyncMetaData({required this.key, this.value});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['key'] = Variable<String>(key);
+    if (!nullToAbsent || value != null) {
+      map['value'] = Variable<String>(value);
+    }
+    return map;
+  }
+
+  SyncMetaCompanion toCompanion(bool nullToAbsent) {
+    return SyncMetaCompanion(
+      key: Value(key),
+      value: value == null && nullToAbsent
+          ? const Value.absent()
+          : Value(value),
+    );
+  }
+
+  factory SyncMetaData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncMetaData(
+      key: serializer.fromJson<String>(json['key']),
+      value: serializer.fromJson<String?>(json['value']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'key': serializer.toJson<String>(key),
+      'value': serializer.toJson<String?>(value),
+    };
+  }
+
+  SyncMetaData copyWith({
+    String? key,
+    Value<String?> value = const Value.absent(),
+  }) => SyncMetaData(
+    key: key ?? this.key,
+    value: value.present ? value.value : this.value,
+  );
+  SyncMetaData copyWithCompanion(SyncMetaCompanion data) {
+    return SyncMetaData(
+      key: data.key.present ? data.key.value : this.key,
+      value: data.value.present ? data.value.value : this.value,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncMetaData(')
+          ..write('key: $key, ')
+          ..write('value: $value')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(key, value);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncMetaData &&
+          other.key == this.key &&
+          other.value == this.value);
+}
+
+class SyncMetaCompanion extends UpdateCompanion<SyncMetaData> {
+  final Value<String> key;
+  final Value<String?> value;
+  final Value<int> rowid;
+  const SyncMetaCompanion({
+    this.key = const Value.absent(),
+    this.value = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SyncMetaCompanion.insert({
+    required String key,
+    this.value = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : key = Value(key);
+  static Insertable<SyncMetaData> custom({
+    Expression<String>? key,
+    Expression<String>? value,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (key != null) 'key': key,
+      if (value != null) 'value': value,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SyncMetaCompanion copyWith({
+    Value<String>? key,
+    Value<String?>? value,
+    Value<int>? rowid,
+  }) {
+    return SyncMetaCompanion(
+      key: key ?? this.key,
+      value: value ?? this.value,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
+    }
+    if (value.present) {
+      map['value'] = Variable<String>(value.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncMetaCompanion(')
+          ..write('key: $key, ')
+          ..write('value: $value, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SyncLogsTable extends SyncLogs with TableInfo<$SyncLogsTable, SyncLog> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SyncLogsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _startedAtMeta = const VerificationMeta(
+    'startedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> startedAt = GeneratedColumn<DateTime>(
+    'started_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _itemsSentMeta = const VerificationMeta(
+    'itemsSent',
+  );
+  @override
+  late final GeneratedColumn<int> itemsSent = GeneratedColumn<int>(
+    'items_sent',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _appliedMeta = const VerificationMeta(
+    'applied',
+  );
+  @override
+  late final GeneratedColumn<int> applied = GeneratedColumn<int>(
+    'applied',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _duplicateMeta = const VerificationMeta(
+    'duplicate',
+  );
+  @override
+  late final GeneratedColumn<int> duplicate = GeneratedColumn<int>(
+    'duplicate',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _conflictMeta = const VerificationMeta(
+    'conflict',
+  );
+  @override
+  late final GeneratedColumn<int> conflict = GeneratedColumn<int>(
+    'conflict',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _rejectedMeta = const VerificationMeta(
+    'rejected',
+  );
+  @override
+  late final GeneratedColumn<int> rejected = GeneratedColumn<int>(
+    'rejected',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _failedMeta = const VerificationMeta('failed');
+  @override
+  late final GeneratedColumn<int> failed = GeneratedColumn<int>(
+    'failed',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _durationMsMeta = const VerificationMeta(
+    'durationMs',
+  );
+  @override
+  late final GeneratedColumn<int> durationMs = GeneratedColumn<int>(
+    'duration_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    startedAt,
+    itemsSent,
+    applied,
+    duplicate,
+    conflict,
+    rejected,
+    failed,
+    durationMs,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_logs';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SyncLog> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('started_at')) {
+      context.handle(
+        _startedAtMeta,
+        startedAt.isAcceptableOrUnknown(data['started_at']!, _startedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startedAtMeta);
+    }
+    if (data.containsKey('items_sent')) {
+      context.handle(
+        _itemsSentMeta,
+        itemsSent.isAcceptableOrUnknown(data['items_sent']!, _itemsSentMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_itemsSentMeta);
+    }
+    if (data.containsKey('applied')) {
+      context.handle(
+        _appliedMeta,
+        applied.isAcceptableOrUnknown(data['applied']!, _appliedMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_appliedMeta);
+    }
+    if (data.containsKey('duplicate')) {
+      context.handle(
+        _duplicateMeta,
+        duplicate.isAcceptableOrUnknown(data['duplicate']!, _duplicateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_duplicateMeta);
+    }
+    if (data.containsKey('conflict')) {
+      context.handle(
+        _conflictMeta,
+        conflict.isAcceptableOrUnknown(data['conflict']!, _conflictMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_conflictMeta);
+    }
+    if (data.containsKey('rejected')) {
+      context.handle(
+        _rejectedMeta,
+        rejected.isAcceptableOrUnknown(data['rejected']!, _rejectedMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_rejectedMeta);
+    }
+    if (data.containsKey('failed')) {
+      context.handle(
+        _failedMeta,
+        failed.isAcceptableOrUnknown(data['failed']!, _failedMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_failedMeta);
+    }
+    if (data.containsKey('duration_ms')) {
+      context.handle(
+        _durationMsMeta,
+        durationMs.isAcceptableOrUnknown(data['duration_ms']!, _durationMsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_durationMsMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SyncLog map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncLog(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      startedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}started_at'],
+      )!,
+      itemsSent: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}items_sent'],
+      )!,
+      applied: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}applied'],
+      )!,
+      duplicate: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}duplicate'],
+      )!,
+      conflict: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}conflict'],
+      )!,
+      rejected: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}rejected'],
+      )!,
+      failed: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}failed'],
+      )!,
+      durationMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}duration_ms'],
+      )!,
+    );
+  }
+
+  @override
+  $SyncLogsTable createAlias(String alias) {
+    return $SyncLogsTable(attachedDatabase, alias);
+  }
+}
+
+class SyncLog extends DataClass implements Insertable<SyncLog> {
+  final int id;
+  final DateTime startedAt;
+  final int itemsSent;
+  final int applied;
+  final int duplicate;
+  final int conflict;
+  final int rejected;
+  final int failed;
+  final int durationMs;
+  const SyncLog({
+    required this.id,
+    required this.startedAt,
+    required this.itemsSent,
+    required this.applied,
+    required this.duplicate,
+    required this.conflict,
+    required this.rejected,
+    required this.failed,
+    required this.durationMs,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['started_at'] = Variable<DateTime>(startedAt);
+    map['items_sent'] = Variable<int>(itemsSent);
+    map['applied'] = Variable<int>(applied);
+    map['duplicate'] = Variable<int>(duplicate);
+    map['conflict'] = Variable<int>(conflict);
+    map['rejected'] = Variable<int>(rejected);
+    map['failed'] = Variable<int>(failed);
+    map['duration_ms'] = Variable<int>(durationMs);
+    return map;
+  }
+
+  SyncLogsCompanion toCompanion(bool nullToAbsent) {
+    return SyncLogsCompanion(
+      id: Value(id),
+      startedAt: Value(startedAt),
+      itemsSent: Value(itemsSent),
+      applied: Value(applied),
+      duplicate: Value(duplicate),
+      conflict: Value(conflict),
+      rejected: Value(rejected),
+      failed: Value(failed),
+      durationMs: Value(durationMs),
+    );
+  }
+
+  factory SyncLog.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncLog(
+      id: serializer.fromJson<int>(json['id']),
+      startedAt: serializer.fromJson<DateTime>(json['startedAt']),
+      itemsSent: serializer.fromJson<int>(json['itemsSent']),
+      applied: serializer.fromJson<int>(json['applied']),
+      duplicate: serializer.fromJson<int>(json['duplicate']),
+      conflict: serializer.fromJson<int>(json['conflict']),
+      rejected: serializer.fromJson<int>(json['rejected']),
+      failed: serializer.fromJson<int>(json['failed']),
+      durationMs: serializer.fromJson<int>(json['durationMs']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'startedAt': serializer.toJson<DateTime>(startedAt),
+      'itemsSent': serializer.toJson<int>(itemsSent),
+      'applied': serializer.toJson<int>(applied),
+      'duplicate': serializer.toJson<int>(duplicate),
+      'conflict': serializer.toJson<int>(conflict),
+      'rejected': serializer.toJson<int>(rejected),
+      'failed': serializer.toJson<int>(failed),
+      'durationMs': serializer.toJson<int>(durationMs),
+    };
+  }
+
+  SyncLog copyWith({
+    int? id,
+    DateTime? startedAt,
+    int? itemsSent,
+    int? applied,
+    int? duplicate,
+    int? conflict,
+    int? rejected,
+    int? failed,
+    int? durationMs,
+  }) => SyncLog(
+    id: id ?? this.id,
+    startedAt: startedAt ?? this.startedAt,
+    itemsSent: itemsSent ?? this.itemsSent,
+    applied: applied ?? this.applied,
+    duplicate: duplicate ?? this.duplicate,
+    conflict: conflict ?? this.conflict,
+    rejected: rejected ?? this.rejected,
+    failed: failed ?? this.failed,
+    durationMs: durationMs ?? this.durationMs,
+  );
+  SyncLog copyWithCompanion(SyncLogsCompanion data) {
+    return SyncLog(
+      id: data.id.present ? data.id.value : this.id,
+      startedAt: data.startedAt.present ? data.startedAt.value : this.startedAt,
+      itemsSent: data.itemsSent.present ? data.itemsSent.value : this.itemsSent,
+      applied: data.applied.present ? data.applied.value : this.applied,
+      duplicate: data.duplicate.present ? data.duplicate.value : this.duplicate,
+      conflict: data.conflict.present ? data.conflict.value : this.conflict,
+      rejected: data.rejected.present ? data.rejected.value : this.rejected,
+      failed: data.failed.present ? data.failed.value : this.failed,
+      durationMs: data.durationMs.present
+          ? data.durationMs.value
+          : this.durationMs,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncLog(')
+          ..write('id: $id, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('itemsSent: $itemsSent, ')
+          ..write('applied: $applied, ')
+          ..write('duplicate: $duplicate, ')
+          ..write('conflict: $conflict, ')
+          ..write('rejected: $rejected, ')
+          ..write('failed: $failed, ')
+          ..write('durationMs: $durationMs')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    startedAt,
+    itemsSent,
+    applied,
+    duplicate,
+    conflict,
+    rejected,
+    failed,
+    durationMs,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncLog &&
+          other.id == this.id &&
+          other.startedAt == this.startedAt &&
+          other.itemsSent == this.itemsSent &&
+          other.applied == this.applied &&
+          other.duplicate == this.duplicate &&
+          other.conflict == this.conflict &&
+          other.rejected == this.rejected &&
+          other.failed == this.failed &&
+          other.durationMs == this.durationMs);
+}
+
+class SyncLogsCompanion extends UpdateCompanion<SyncLog> {
+  final Value<int> id;
+  final Value<DateTime> startedAt;
+  final Value<int> itemsSent;
+  final Value<int> applied;
+  final Value<int> duplicate;
+  final Value<int> conflict;
+  final Value<int> rejected;
+  final Value<int> failed;
+  final Value<int> durationMs;
+  const SyncLogsCompanion({
+    this.id = const Value.absent(),
+    this.startedAt = const Value.absent(),
+    this.itemsSent = const Value.absent(),
+    this.applied = const Value.absent(),
+    this.duplicate = const Value.absent(),
+    this.conflict = const Value.absent(),
+    this.rejected = const Value.absent(),
+    this.failed = const Value.absent(),
+    this.durationMs = const Value.absent(),
+  });
+  SyncLogsCompanion.insert({
+    this.id = const Value.absent(),
+    required DateTime startedAt,
+    required int itemsSent,
+    required int applied,
+    required int duplicate,
+    required int conflict,
+    required int rejected,
+    required int failed,
+    required int durationMs,
+  }) : startedAt = Value(startedAt),
+       itemsSent = Value(itemsSent),
+       applied = Value(applied),
+       duplicate = Value(duplicate),
+       conflict = Value(conflict),
+       rejected = Value(rejected),
+       failed = Value(failed),
+       durationMs = Value(durationMs);
+  static Insertable<SyncLog> custom({
+    Expression<int>? id,
+    Expression<DateTime>? startedAt,
+    Expression<int>? itemsSent,
+    Expression<int>? applied,
+    Expression<int>? duplicate,
+    Expression<int>? conflict,
+    Expression<int>? rejected,
+    Expression<int>? failed,
+    Expression<int>? durationMs,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (startedAt != null) 'started_at': startedAt,
+      if (itemsSent != null) 'items_sent': itemsSent,
+      if (applied != null) 'applied': applied,
+      if (duplicate != null) 'duplicate': duplicate,
+      if (conflict != null) 'conflict': conflict,
+      if (rejected != null) 'rejected': rejected,
+      if (failed != null) 'failed': failed,
+      if (durationMs != null) 'duration_ms': durationMs,
+    });
+  }
+
+  SyncLogsCompanion copyWith({
+    Value<int>? id,
+    Value<DateTime>? startedAt,
+    Value<int>? itemsSent,
+    Value<int>? applied,
+    Value<int>? duplicate,
+    Value<int>? conflict,
+    Value<int>? rejected,
+    Value<int>? failed,
+    Value<int>? durationMs,
+  }) {
+    return SyncLogsCompanion(
+      id: id ?? this.id,
+      startedAt: startedAt ?? this.startedAt,
+      itemsSent: itemsSent ?? this.itemsSent,
+      applied: applied ?? this.applied,
+      duplicate: duplicate ?? this.duplicate,
+      conflict: conflict ?? this.conflict,
+      rejected: rejected ?? this.rejected,
+      failed: failed ?? this.failed,
+      durationMs: durationMs ?? this.durationMs,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (startedAt.present) {
+      map['started_at'] = Variable<DateTime>(startedAt.value);
+    }
+    if (itemsSent.present) {
+      map['items_sent'] = Variable<int>(itemsSent.value);
+    }
+    if (applied.present) {
+      map['applied'] = Variable<int>(applied.value);
+    }
+    if (duplicate.present) {
+      map['duplicate'] = Variable<int>(duplicate.value);
+    }
+    if (conflict.present) {
+      map['conflict'] = Variable<int>(conflict.value);
+    }
+    if (rejected.present) {
+      map['rejected'] = Variable<int>(rejected.value);
+    }
+    if (failed.present) {
+      map['failed'] = Variable<int>(failed.value);
+    }
+    if (durationMs.present) {
+      map['duration_ms'] = Variable<int>(durationMs.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncLogsCompanion(')
+          ..write('id: $id, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('itemsSent: $itemsSent, ')
+          ..write('applied: $applied, ')
+          ..write('duplicate: $duplicate, ')
+          ..write('conflict: $conflict, ')
+          ..write('rejected: $rejected, ')
+          ..write('failed: $failed, ')
+          ..write('durationMs: $durationMs')
           ..write(')'))
         .toString();
   }
@@ -1104,11 +2901,22 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $HarvestRecordsTable harvestRecords = $HarvestRecordsTable(this);
+  late final $CropsTable crops = $CropsTable(this);
+  late final $CropUnitConversionsTable cropUnitConversions =
+      $CropUnitConversionsTable(this);
+  late final $SyncMetaTable syncMeta = $SyncMetaTable(this);
+  late final $SyncLogsTable syncLogs = $SyncLogsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [harvestRecords];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+    harvestRecords,
+    crops,
+    cropUnitConversions,
+    syncMeta,
+    syncLogs,
+  ];
 }
 
 typedef $$HarvestRecordsTableCreateCompanionBuilder =
@@ -1132,6 +2940,12 @@ typedef $$HarvestRecordsTableCreateCompanionBuilder =
       Value<String?> createdBy,
       required DateTime updatedAt,
       Value<String> syncStatus,
+      Value<int> baseVersion,
+      Value<int> attemptCount,
+      Value<DateTime?> nextRetryAt,
+      Value<String?> lastError,
+      Value<bool> isDeleted,
+      Value<String?> conflictServerJson,
       Value<int> rowid,
     });
 typedef $$HarvestRecordsTableUpdateCompanionBuilder =
@@ -1155,6 +2969,12 @@ typedef $$HarvestRecordsTableUpdateCompanionBuilder =
       Value<String?> createdBy,
       Value<DateTime> updatedAt,
       Value<String> syncStatus,
+      Value<int> baseVersion,
+      Value<int> attemptCount,
+      Value<DateTime?> nextRetryAt,
+      Value<String?> lastError,
+      Value<bool> isDeleted,
+      Value<String?> conflictServerJson,
       Value<int> rowid,
     });
 
@@ -1259,6 +3079,36 @@ class $$HarvestRecordsTableFilterComposer
 
   ColumnFilters<String> get syncStatus => $composableBuilder(
     column: $table.syncStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get baseVersion => $composableBuilder(
+    column: $table.baseVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get attemptCount => $composableBuilder(
+    column: $table.attemptCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get nextRetryAt => $composableBuilder(
+    column: $table.nextRetryAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastError => $composableBuilder(
+    column: $table.lastError,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isDeleted => $composableBuilder(
+    column: $table.isDeleted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get conflictServerJson => $composableBuilder(
+    column: $table.conflictServerJson,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -1366,6 +3216,36 @@ class $$HarvestRecordsTableOrderingComposer
     column: $table.syncStatus,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get baseVersion => $composableBuilder(
+    column: $table.baseVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get attemptCount => $composableBuilder(
+    column: $table.attemptCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get nextRetryAt => $composableBuilder(
+    column: $table.nextRetryAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastError => $composableBuilder(
+    column: $table.lastError,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isDeleted => $composableBuilder(
+    column: $table.isDeleted,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get conflictServerJson => $composableBuilder(
+    column: $table.conflictServerJson,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$HarvestRecordsTableAnnotationComposer
@@ -1455,6 +3335,32 @@ class $$HarvestRecordsTableAnnotationComposer
     column: $table.syncStatus,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get baseVersion => $composableBuilder(
+    column: $table.baseVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get attemptCount => $composableBuilder(
+    column: $table.attemptCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get nextRetryAt => $composableBuilder(
+    column: $table.nextRetryAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lastError =>
+      $composableBuilder(column: $table.lastError, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDeleted =>
+      $composableBuilder(column: $table.isDeleted, builder: (column) => column);
+
+  GeneratedColumn<String> get conflictServerJson => $composableBuilder(
+    column: $table.conflictServerJson,
+    builder: (column) => column,
+  );
 }
 
 class $$HarvestRecordsTableTableManager
@@ -1509,6 +3415,12 @@ class $$HarvestRecordsTableTableManager
                 Value<String?> createdBy = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<String> syncStatus = const Value.absent(),
+                Value<int> baseVersion = const Value.absent(),
+                Value<int> attemptCount = const Value.absent(),
+                Value<DateTime?> nextRetryAt = const Value.absent(),
+                Value<String?> lastError = const Value.absent(),
+                Value<bool> isDeleted = const Value.absent(),
+                Value<String?> conflictServerJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => HarvestRecordsCompanion(
                 id: id,
@@ -1530,6 +3442,12 @@ class $$HarvestRecordsTableTableManager
                 createdBy: createdBy,
                 updatedAt: updatedAt,
                 syncStatus: syncStatus,
+                baseVersion: baseVersion,
+                attemptCount: attemptCount,
+                nextRetryAt: nextRetryAt,
+                lastError: lastError,
+                isDeleted: isDeleted,
+                conflictServerJson: conflictServerJson,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -1553,6 +3471,12 @@ class $$HarvestRecordsTableTableManager
                 Value<String?> createdBy = const Value.absent(),
                 required DateTime updatedAt,
                 Value<String> syncStatus = const Value.absent(),
+                Value<int> baseVersion = const Value.absent(),
+                Value<int> attemptCount = const Value.absent(),
+                Value<DateTime?> nextRetryAt = const Value.absent(),
+                Value<String?> lastError = const Value.absent(),
+                Value<bool> isDeleted = const Value.absent(),
+                Value<String?> conflictServerJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => HarvestRecordsCompanion.insert(
                 id: id,
@@ -1574,6 +3498,12 @@ class $$HarvestRecordsTableTableManager
                 createdBy: createdBy,
                 updatedAt: updatedAt,
                 syncStatus: syncStatus,
+                baseVersion: baseVersion,
+                attemptCount: attemptCount,
+                nextRetryAt: nextRetryAt,
+                lastError: lastError,
+                isDeleted: isDeleted,
+                conflictServerJson: conflictServerJson,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -1610,10 +3540,870 @@ typedef $$HarvestRecordsTableProcessedTableManager =
       HarvestRecord,
       PrefetchHooks Function()
     >;
+typedef $$CropsTableCreateCompanionBuilder =
+    CropsCompanion Function({
+      required String id,
+      required String nameEn,
+      Value<String?> nameFil,
+      required String category,
+      Value<bool> isActive,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$CropsTableUpdateCompanionBuilder =
+    CropsCompanion Function({
+      Value<String> id,
+      Value<String> nameEn,
+      Value<String?> nameFil,
+      Value<String> category,
+      Value<bool> isActive,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$CropsTableFilterComposer extends Composer<_$AppDatabase, $CropsTable> {
+  $$CropsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get nameEn => $composableBuilder(
+    column: $table.nameEn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get nameFil => $composableBuilder(
+    column: $table.nameFil,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isActive => $composableBuilder(
+    column: $table.isActive,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CropsTableOrderingComposer
+    extends Composer<_$AppDatabase, $CropsTable> {
+  $$CropsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get nameEn => $composableBuilder(
+    column: $table.nameEn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get nameFil => $composableBuilder(
+    column: $table.nameFil,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isActive => $composableBuilder(
+    column: $table.isActive,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CropsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CropsTable> {
+  $$CropsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get nameEn =>
+      $composableBuilder(column: $table.nameEn, builder: (column) => column);
+
+  GeneratedColumn<String> get nameFil =>
+      $composableBuilder(column: $table.nameFil, builder: (column) => column);
+
+  GeneratedColumn<String> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => column);
+
+  GeneratedColumn<bool> get isActive =>
+      $composableBuilder(column: $table.isActive, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$CropsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CropsTable,
+          Crop,
+          $$CropsTableFilterComposer,
+          $$CropsTableOrderingComposer,
+          $$CropsTableAnnotationComposer,
+          $$CropsTableCreateCompanionBuilder,
+          $$CropsTableUpdateCompanionBuilder,
+          (Crop, BaseReferences<_$AppDatabase, $CropsTable, Crop>),
+          Crop,
+          PrefetchHooks Function()
+        > {
+  $$CropsTableTableManager(_$AppDatabase db, $CropsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CropsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CropsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CropsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> nameEn = const Value.absent(),
+                Value<String?> nameFil = const Value.absent(),
+                Value<String> category = const Value.absent(),
+                Value<bool> isActive = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CropsCompanion(
+                id: id,
+                nameEn: nameEn,
+                nameFil: nameFil,
+                category: category,
+                isActive: isActive,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String nameEn,
+                Value<String?> nameFil = const Value.absent(),
+                required String category,
+                Value<bool> isActive = const Value.absent(),
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => CropsCompanion.insert(
+                id: id,
+                nameEn: nameEn,
+                nameFil: nameFil,
+                category: category,
+                isActive: isActive,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CropsTable, Crop>(table),
+                  BaseReferences<_$AppDatabase, $CropsTable, Crop>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CropsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CropsTable,
+      Crop,
+      $$CropsTableFilterComposer,
+      $$CropsTableOrderingComposer,
+      $$CropsTableAnnotationComposer,
+      $$CropsTableCreateCompanionBuilder,
+      $$CropsTableUpdateCompanionBuilder,
+      (Crop, BaseReferences<_$AppDatabase, $CropsTable, Crop>),
+      Crop,
+      PrefetchHooks Function()
+    >;
+typedef $$CropUnitConversionsTableCreateCompanionBuilder =
+    CropUnitConversionsCompanion Function({
+      required String id,
+      required String cropId,
+      required String unitName,
+      required double kgPerUnit,
+      Value<int> rowid,
+    });
+typedef $$CropUnitConversionsTableUpdateCompanionBuilder =
+    CropUnitConversionsCompanion Function({
+      Value<String> id,
+      Value<String> cropId,
+      Value<String> unitName,
+      Value<double> kgPerUnit,
+      Value<int> rowid,
+    });
+
+class $$CropUnitConversionsTableFilterComposer
+    extends Composer<_$AppDatabase, $CropUnitConversionsTable> {
+  $$CropUnitConversionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get cropId => $composableBuilder(
+    column: $table.cropId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unitName => $composableBuilder(
+    column: $table.unitName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get kgPerUnit => $composableBuilder(
+    column: $table.kgPerUnit,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CropUnitConversionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $CropUnitConversionsTable> {
+  $$CropUnitConversionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get cropId => $composableBuilder(
+    column: $table.cropId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unitName => $composableBuilder(
+    column: $table.unitName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get kgPerUnit => $composableBuilder(
+    column: $table.kgPerUnit,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CropUnitConversionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CropUnitConversionsTable> {
+  $$CropUnitConversionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get cropId =>
+      $composableBuilder(column: $table.cropId, builder: (column) => column);
+
+  GeneratedColumn<String> get unitName =>
+      $composableBuilder(column: $table.unitName, builder: (column) => column);
+
+  GeneratedColumn<double> get kgPerUnit =>
+      $composableBuilder(column: $table.kgPerUnit, builder: (column) => column);
+}
+
+class $$CropUnitConversionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CropUnitConversionsTable,
+          CropUnitConversion,
+          $$CropUnitConversionsTableFilterComposer,
+          $$CropUnitConversionsTableOrderingComposer,
+          $$CropUnitConversionsTableAnnotationComposer,
+          $$CropUnitConversionsTableCreateCompanionBuilder,
+          $$CropUnitConversionsTableUpdateCompanionBuilder,
+          (
+            CropUnitConversion,
+            BaseReferences<
+              _$AppDatabase,
+              $CropUnitConversionsTable,
+              CropUnitConversion
+            >,
+          ),
+          CropUnitConversion,
+          PrefetchHooks Function()
+        > {
+  $$CropUnitConversionsTableTableManager(
+    _$AppDatabase db,
+    $CropUnitConversionsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CropUnitConversionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CropUnitConversionsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$CropUnitConversionsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> cropId = const Value.absent(),
+                Value<String> unitName = const Value.absent(),
+                Value<double> kgPerUnit = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CropUnitConversionsCompanion(
+                id: id,
+                cropId: cropId,
+                unitName: unitName,
+                kgPerUnit: kgPerUnit,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String cropId,
+                required String unitName,
+                required double kgPerUnit,
+                Value<int> rowid = const Value.absent(),
+              }) => CropUnitConversionsCompanion.insert(
+                id: id,
+                cropId: cropId,
+                unitName: unitName,
+                kgPerUnit: kgPerUnit,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CropUnitConversionsTable, CropUnitConversion>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $CropUnitConversionsTable,
+                    CropUnitConversion
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CropUnitConversionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CropUnitConversionsTable,
+      CropUnitConversion,
+      $$CropUnitConversionsTableFilterComposer,
+      $$CropUnitConversionsTableOrderingComposer,
+      $$CropUnitConversionsTableAnnotationComposer,
+      $$CropUnitConversionsTableCreateCompanionBuilder,
+      $$CropUnitConversionsTableUpdateCompanionBuilder,
+      (
+        CropUnitConversion,
+        BaseReferences<
+          _$AppDatabase,
+          $CropUnitConversionsTable,
+          CropUnitConversion
+        >,
+      ),
+      CropUnitConversion,
+      PrefetchHooks Function()
+    >;
+typedef $$SyncMetaTableCreateCompanionBuilder =
+    SyncMetaCompanion Function({
+      required String key,
+      Value<String?> value,
+      Value<int> rowid,
+    });
+typedef $$SyncMetaTableUpdateCompanionBuilder =
+    SyncMetaCompanion Function({
+      Value<String> key,
+      Value<String?> value,
+      Value<int> rowid,
+    });
+
+class $$SyncMetaTableFilterComposer
+    extends Composer<_$AppDatabase, $SyncMetaTable> {
+  $$SyncMetaTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SyncMetaTableOrderingComposer
+    extends Composer<_$AppDatabase, $SyncMetaTable> {
+  $$SyncMetaTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SyncMetaTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SyncMetaTable> {
+  $$SyncMetaTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get key =>
+      $composableBuilder(column: $table.key, builder: (column) => column);
+
+  GeneratedColumn<String> get value =>
+      $composableBuilder(column: $table.value, builder: (column) => column);
+}
+
+class $$SyncMetaTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SyncMetaTable,
+          SyncMetaData,
+          $$SyncMetaTableFilterComposer,
+          $$SyncMetaTableOrderingComposer,
+          $$SyncMetaTableAnnotationComposer,
+          $$SyncMetaTableCreateCompanionBuilder,
+          $$SyncMetaTableUpdateCompanionBuilder,
+          (
+            SyncMetaData,
+            BaseReferences<_$AppDatabase, $SyncMetaTable, SyncMetaData>,
+          ),
+          SyncMetaData,
+          PrefetchHooks Function()
+        > {
+  $$SyncMetaTableTableManager(_$AppDatabase db, $SyncMetaTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SyncMetaTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SyncMetaTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SyncMetaTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> key = const Value.absent(),
+                Value<String?> value = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SyncMetaCompanion(key: key, value: value, rowid: rowid),
+          createCompanionCallback:
+              ({
+                required String key,
+                Value<String?> value = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SyncMetaCompanion.insert(
+                key: key,
+                value: value,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SyncMetaTable, SyncMetaData>(table),
+                  BaseReferences<_$AppDatabase, $SyncMetaTable, SyncMetaData>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SyncMetaTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SyncMetaTable,
+      SyncMetaData,
+      $$SyncMetaTableFilterComposer,
+      $$SyncMetaTableOrderingComposer,
+      $$SyncMetaTableAnnotationComposer,
+      $$SyncMetaTableCreateCompanionBuilder,
+      $$SyncMetaTableUpdateCompanionBuilder,
+      (
+        SyncMetaData,
+        BaseReferences<_$AppDatabase, $SyncMetaTable, SyncMetaData>,
+      ),
+      SyncMetaData,
+      PrefetchHooks Function()
+    >;
+typedef $$SyncLogsTableCreateCompanionBuilder =
+    SyncLogsCompanion Function({
+      Value<int> id,
+      required DateTime startedAt,
+      required int itemsSent,
+      required int applied,
+      required int duplicate,
+      required int conflict,
+      required int rejected,
+      required int failed,
+      required int durationMs,
+    });
+typedef $$SyncLogsTableUpdateCompanionBuilder =
+    SyncLogsCompanion Function({
+      Value<int> id,
+      Value<DateTime> startedAt,
+      Value<int> itemsSent,
+      Value<int> applied,
+      Value<int> duplicate,
+      Value<int> conflict,
+      Value<int> rejected,
+      Value<int> failed,
+      Value<int> durationMs,
+    });
+
+class $$SyncLogsTableFilterComposer
+    extends Composer<_$AppDatabase, $SyncLogsTable> {
+  $$SyncLogsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get itemsSent => $composableBuilder(
+    column: $table.itemsSent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get applied => $composableBuilder(
+    column: $table.applied,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get duplicate => $composableBuilder(
+    column: $table.duplicate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get conflict => $composableBuilder(
+    column: $table.conflict,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get rejected => $composableBuilder(
+    column: $table.rejected,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get failed => $composableBuilder(
+    column: $table.failed,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get durationMs => $composableBuilder(
+    column: $table.durationMs,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SyncLogsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SyncLogsTable> {
+  $$SyncLogsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get itemsSent => $composableBuilder(
+    column: $table.itemsSent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get applied => $composableBuilder(
+    column: $table.applied,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get duplicate => $composableBuilder(
+    column: $table.duplicate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get conflict => $composableBuilder(
+    column: $table.conflict,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get rejected => $composableBuilder(
+    column: $table.rejected,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get failed => $composableBuilder(
+    column: $table.failed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get durationMs => $composableBuilder(
+    column: $table.durationMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SyncLogsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SyncLogsTable> {
+  $$SyncLogsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get startedAt =>
+      $composableBuilder(column: $table.startedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get itemsSent =>
+      $composableBuilder(column: $table.itemsSent, builder: (column) => column);
+
+  GeneratedColumn<int> get applied =>
+      $composableBuilder(column: $table.applied, builder: (column) => column);
+
+  GeneratedColumn<int> get duplicate =>
+      $composableBuilder(column: $table.duplicate, builder: (column) => column);
+
+  GeneratedColumn<int> get conflict =>
+      $composableBuilder(column: $table.conflict, builder: (column) => column);
+
+  GeneratedColumn<int> get rejected =>
+      $composableBuilder(column: $table.rejected, builder: (column) => column);
+
+  GeneratedColumn<int> get failed =>
+      $composableBuilder(column: $table.failed, builder: (column) => column);
+
+  GeneratedColumn<int> get durationMs => $composableBuilder(
+    column: $table.durationMs,
+    builder: (column) => column,
+  );
+}
+
+class $$SyncLogsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SyncLogsTable,
+          SyncLog,
+          $$SyncLogsTableFilterComposer,
+          $$SyncLogsTableOrderingComposer,
+          $$SyncLogsTableAnnotationComposer,
+          $$SyncLogsTableCreateCompanionBuilder,
+          $$SyncLogsTableUpdateCompanionBuilder,
+          (SyncLog, BaseReferences<_$AppDatabase, $SyncLogsTable, SyncLog>),
+          SyncLog,
+          PrefetchHooks Function()
+        > {
+  $$SyncLogsTableTableManager(_$AppDatabase db, $SyncLogsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SyncLogsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SyncLogsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SyncLogsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<DateTime> startedAt = const Value.absent(),
+                Value<int> itemsSent = const Value.absent(),
+                Value<int> applied = const Value.absent(),
+                Value<int> duplicate = const Value.absent(),
+                Value<int> conflict = const Value.absent(),
+                Value<int> rejected = const Value.absent(),
+                Value<int> failed = const Value.absent(),
+                Value<int> durationMs = const Value.absent(),
+              }) => SyncLogsCompanion(
+                id: id,
+                startedAt: startedAt,
+                itemsSent: itemsSent,
+                applied: applied,
+                duplicate: duplicate,
+                conflict: conflict,
+                rejected: rejected,
+                failed: failed,
+                durationMs: durationMs,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required DateTime startedAt,
+                required int itemsSent,
+                required int applied,
+                required int duplicate,
+                required int conflict,
+                required int rejected,
+                required int failed,
+                required int durationMs,
+              }) => SyncLogsCompanion.insert(
+                id: id,
+                startedAt: startedAt,
+                itemsSent: itemsSent,
+                applied: applied,
+                duplicate: duplicate,
+                conflict: conflict,
+                rejected: rejected,
+                failed: failed,
+                durationMs: durationMs,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SyncLogsTable, SyncLog>(table),
+                  BaseReferences<_$AppDatabase, $SyncLogsTable, SyncLog>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SyncLogsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SyncLogsTable,
+      SyncLog,
+      $$SyncLogsTableFilterComposer,
+      $$SyncLogsTableOrderingComposer,
+      $$SyncLogsTableAnnotationComposer,
+      $$SyncLogsTableCreateCompanionBuilder,
+      $$SyncLogsTableUpdateCompanionBuilder,
+      (SyncLog, BaseReferences<_$AppDatabase, $SyncLogsTable, SyncLog>),
+      SyncLog,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
   $AppDatabaseManager(this._db);
   $$HarvestRecordsTableTableManager get harvestRecords =>
       $$HarvestRecordsTableTableManager(_db, _db.harvestRecords);
+  $$CropsTableTableManager get crops =>
+      $$CropsTableTableManager(_db, _db.crops);
+  $$CropUnitConversionsTableTableManager get cropUnitConversions =>
+      $$CropUnitConversionsTableTableManager(_db, _db.cropUnitConversions);
+  $$SyncMetaTableTableManager get syncMeta =>
+      $$SyncMetaTableTableManager(_db, _db.syncMeta);
+  $$SyncLogsTableTableManager get syncLogs =>
+      $$SyncLogsTableTableManager(_db, _db.syncLogs);
 }

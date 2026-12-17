@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { Prisma } from "../generated/prisma/client.js";
 import { Router } from "express";
 import { z } from "zod";
@@ -7,16 +8,38 @@ import { authenticate } from "../middleware/auth.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { requireRole } from "../middleware/requireRole.js";
 import { validate } from "../middleware/validate.js";
+import { env } from "../config/env.js";
 
 export const harvestsRouter = Router();
 harvestsRouter.use(authenticate);
+
+const syncBatchSchema = z.object({
+  deviceId: z.uuid(),
+  changes: z.array(z.object({
+    id: z.uuid(),
+    op: z.enum(["upsert", "delete"]),
+    baseVersion: z.number().int().nonnegative(),
+    data: z.object({
+      cropId: z.uuid().optional(),
+      enteredQuantity: z.number().positive().max(env.MAX_HARVEST_QUANTITY_KG).optional(),
+      enteredUnit: z.string().trim().min(1).max(64).optional(),
+      quantityKg: z.number().positive().max(env.MAX_HARVEST_QUANTITY_KG).optional(),
+      harvestedAt: z.iso.datetime().optional(),
+      availableFrom: z.iso.datetime().nullable().optional(),
+      condition: z.enum(["EXCELLENT", "GOOD", "FAIR", "POOR"]).optional(),
+      remarks: z.string().max(2000).nullable().optional(),
+      clientCreatedAt: z.iso.datetime().optional(),
+      clientUpdatedAt: z.iso.datetime().optional()
+    }).optional()
+  }).passthrough()).max(50)
+});
 
 const createHarvestSchema = z.object({
   id: z.uuid().optional(),
   cropId: z.uuid(),
   cooperativeId: z.uuid().nullable().optional(),
-  quantityKg: z.number().positive().max(99_999_999.99).optional(),
-  enteredQuantity: z.number().positive().max(99_999_999.99).optional(),
+  quantityKg: z.number().positive().max(env.MAX_HARVEST_QUANTITY_KG).optional(),
+  enteredQuantity: z.number().positive().max(env.MAX_HARVEST_QUANTITY_KG).optional(),
   enteredUnit: z.string().trim().min(1).max(64).optional(),
   harvestedAt: z.iso.datetime(),
   availableFrom: z.iso.datetime().nullable().optional(),
@@ -42,8 +65,8 @@ const updateHarvestSchema = z.object({
   rowVersion: z.number().int().positive(),
   cropId: z.uuid().optional(),
   cooperativeId: z.uuid().nullable().optional(),
-  quantityKg: z.number().positive().max(99_999_999.99).optional(),
-  enteredQuantity: z.number().positive().max(99_999_999.99).optional(),
+  quantityKg: z.number().positive().max(env.MAX_HARVEST_QUANTITY_KG).optional(),
+  enteredQuantity: z.number().positive().max(env.MAX_HARVEST_QUANTITY_KG).optional(),
   enteredUnit: z.string().trim().min(1).max(64).optional(),
   harvestedAt: z.iso.datetime().optional(),
   availableFrom: z.iso.datetime().nullable().optional(),
@@ -86,7 +109,7 @@ async function getQuantityKg(
   });
   if (!conversion) throw new AppError(422, "UNKNOWN_CROP_UNIT", "Unit is not configured for this crop");
   const converted = Number((enteredQuantity * Number(conversion.kgPerUnit)).toFixed(2));
-  if (!Number.isFinite(converted) || converted <= 0 || converted > 99_999_999.99) {
+  if (!Number.isFinite(converted) || converted <= 0 || converted > env.MAX_HARVEST_QUANTITY_KG) {
     throw new AppError(422, "INVALID_QUANTITY", "Converted quantity is outside the supported range");
   }
   return converted;
@@ -111,6 +134,292 @@ async function validateFarmerMembership(userId: string, cooperativeId: string | 
   });
   if (!membership) throw new AppError(403, "COOPERATIVE_MEMBERSHIP_REQUIRED", "An active membership in a verified cooperative is required");
 }
+
+function serializeServerRecord(record: any) {
+  if (!record) return null;
+  return {
+    ...record,
+    quantityKg: record.quantityKg == null ? null : Number(record.quantityKg),
+    enteredQuantity: record.enteredQuantity == null ? null : Number(record.enteredQuantity)
+  };
+}
+
+function changeHash(change: z.infer<typeof syncBatchSchema>["changes"][number]) {
+  return createHash("sha256").update(JSON.stringify({
+    id: change.id,
+    op: change.op,
+    baseVersion: change.baseVersion,
+    data: change.data ?? null
+  })).digest("hex");
+}
+
+function encodeCursor(updatedAt: Date, id: string) {
+  return Buffer.from(`${updatedAt.toISOString()}|${id}`).toString("base64url");
+}
+
+function decodeCursor(cursor: string): { updatedAt: Date; id: string } | null {
+  try {
+    const decoded = Buffer.from(cursor, "base64url").toString("utf8");
+    const separator = decoded.lastIndexOf("|");
+    if (separator < 1) return null;
+    const updatedAt = new Date(decoded.slice(0, separator));
+    const id = decoded.slice(separator + 1);
+    if (Number.isNaN(updatedAt.getTime()) || !id) return null;
+    return { updatedAt, id };
+  } catch {
+    return null;
+  }
+}
+
+harvestsRouter.post("/sync", requireRole("FARMER"), validate(syncBatchSchema), async (req, res, next) => {
+  try {
+    const profile = await getFarmerProfile(req.authUser!.id);
+    const input = req.body as z.infer<typeof syncBatchSchema>;
+    const results = [];
+
+    for (const change of input.changes) {
+      try {
+        const result = await prisma.$transaction(async (tx: any) => {
+          const existing = await tx.harvestRecord.findUnique({
+            where: { id: change.id },
+            include: { crop: { select: { id: true, nameEn: true, nameFil: true } } }
+          });
+
+          if (change.op === "delete") {
+            if (!existing) {
+              return { id: change.id, status: "rejected", rowVersion: 0, serverRecord: null,
+                error: { code: "NOT_FOUND", message: "Harvest record was not found" } };
+            }
+            if (existing.farmerId !== profile.id) {
+              return { id: change.id, status: "rejected", rowVersion: existing.rowVersion, serverRecord: null,
+                error: { code: "FORBIDDEN", message: "Not your harvest record" } };
+            }
+            if (existing.deletedAt) {
+              return { id: change.id, status: "duplicate", rowVersion: existing.rowVersion,
+                serverRecord: serializeServerRecord(existing) };
+            }
+            if (existing.lastChangeHash === changeHash(change)) {
+              return { id: change.id, status: "duplicate", rowVersion: existing.rowVersion,
+                serverRecord: serializeServerRecord(existing) };
+            }
+            if (change.baseVersion < existing.rowVersion) {
+              return { id: change.id, status: "conflict", rowVersion: existing.rowVersion,
+                serverRecord: serializeServerRecord(existing) };
+            }
+            if (change.baseVersion === existing.rowVersion) {
+              const deleted = await tx.harvestRecord.update({
+                where: { id: change.id },
+                data: {
+                  deletedAt: new Date(),
+                  rowVersion: { increment: 1 },
+                  lastChangeHash: changeHash(change)
+                },
+                include: { crop: { select: { id: true, nameEn: true, nameFil: true } } }
+              });
+              return { id: change.id, status: "applied", rowVersion: deleted.rowVersion,
+                serverRecord: serializeServerRecord(deleted) };
+            }
+            return { id: change.id, status: "conflict", rowVersion: existing.rowVersion,
+              serverRecord: serializeServerRecord(existing) };
+          }
+
+          const data = change.data;
+          if (!data?.cropId || data.enteredQuantity === undefined || data.enteredUnit === undefined ||
+              data.quantityKg === undefined || !data.harvestedAt || !data.condition ||
+              !data.clientCreatedAt || !data.clientUpdatedAt) {
+            if (existing && existing.farmerId !== profile.id) {
+              return { id: change.id, status: "rejected", rowVersion: existing.rowVersion, serverRecord: null,
+                error: { code: "FORBIDDEN", message: "Not your harvest record" } };
+            }
+            return { id: change.id, status: "rejected", rowVersion: existing?.rowVersion ?? 0,
+              serverRecord: existing ? serializeServerRecord(existing) : null,
+              error: { code: "VALIDATION_ERROR", message: "Missing required harvest fields" } };
+          }
+
+          if (existing) {
+            if (existing.farmerId !== profile.id) {
+              return { id: change.id, status: "rejected", rowVersion: existing.rowVersion, serverRecord: null,
+                error: { code: "FORBIDDEN", message: "Not your harvest record" } };
+            }
+            if (change.baseVersion === 0) {
+              return { id: change.id, status: "duplicate", rowVersion: existing.rowVersion,
+                serverRecord: serializeServerRecord(existing) };
+            }
+            if (existing.clientUpdatedAt &&
+                new Date(existing.clientUpdatedAt).toISOString() === new Date(data.clientUpdatedAt).toISOString()) {
+              return { id: change.id, status: "duplicate", rowVersion: existing.rowVersion,
+                serverRecord: serializeServerRecord(existing) };
+            }
+            if (existing.lastChangeHash === changeHash(change)) {
+              return { id: change.id, status: "duplicate", rowVersion: existing.rowVersion,
+                serverRecord: serializeServerRecord(existing) };
+            }
+            if (change.baseVersion < existing.rowVersion) {
+              return { id: change.id, status: "conflict", rowVersion: existing.rowVersion,
+                serverRecord: serializeServerRecord(existing) };
+            }
+            if (change.baseVersion !== existing.rowVersion) {
+              return { id: change.id, status: "conflict", rowVersion: existing.rowVersion,
+                serverRecord: serializeServerRecord(existing) };
+            }
+          }
+
+          const crop = await tx.crop.findUnique({ where: { id: data.cropId }, select: { isActive: true } });
+          if (!crop || !crop.isActive) {
+            throw new AppError(422, "CROP_UNAVAILABLE", "Crop is not available");
+          }
+          if (new Date(data.harvestedAt).getTime() > Date.now() + 5 * 60 * 1000) {
+            throw new AppError(422, "FUTURE_HARVEST", "Harvest date cannot be in the future");
+          }
+          let kgPerUnit = 1;
+          if (data.enteredUnit !== "kg") {
+            const conversion = await tx.cropUnitConversion.findUnique({
+              where: { cropId_unitName: { cropId: data.cropId, unitName: data.enteredUnit } }
+            });
+            if (!conversion) throw new AppError(422, "UNKNOWN_CROP_UNIT", "Unit is not configured for this crop");
+            kgPerUnit = Number(conversion.kgPerUnit);
+          }
+          const quantityKg = Number((data.enteredQuantity * kgPerUnit).toFixed(2));
+          if (quantityKg <= 0 || quantityKg > env.MAX_HARVEST_QUANTITY_KG) {
+            throw new AppError(422, "INVALID_QUANTITY", "Converted quantity is outside the supported range");
+          }
+          if (Math.abs(quantityKg - data.quantityKg) > 0.02) {
+            throw new AppError(422, "QUANTITY_MISMATCH", "quantityKg does not match the crop unit conversion");
+          }
+          if (quantityKg < 0.01) throw new AppError(422, "INVALID_QUANTITY", "Quantity must be greater than zero");
+
+          const membership = await tx.cooperativeMembership.findFirst({
+            where: {
+              userId: req.authUser!.id,
+              membershipRole: "MEMBER",
+              status: "ACTIVE"
+            },
+            select: { cooperativeId: true },
+            orderBy: { updatedAt: "desc" }
+          });
+          const cooperativeId = membership?.cooperativeId ?? null;
+          const now = new Date();
+          const recordData = {
+            farmerId: profile.id,
+            cooperativeId,
+            cropId: data.cropId,
+            quantityKg,
+            enteredQuantity: data.enteredQuantity,
+            enteredUnit: data.enteredUnit,
+            harvestedAt: new Date(data.harvestedAt),
+            availableFrom: data.availableFrom ? new Date(data.availableFrom) : null,
+            condition: data.condition,
+            remarks: data.remarks ?? null,
+            clientCreatedAt: new Date(data.clientCreatedAt),
+            clientUpdatedAt: new Date(data.clientUpdatedAt),
+            serverReceivedAt: now,
+            updatedAt: now,
+            lastChangeHash: changeHash(change),
+            deletedAt: null,
+            createdBy: req.authUser!.id
+          };
+
+          if (!existing) {
+            if (change.baseVersion !== 0) {
+              throw new AppError(409, "VERSION_CONFLICT", "A new record must use baseVersion 0");
+            }
+            const created = await tx.harvestRecord.create({
+              data: { id: change.id, ...recordData, rowVersion: 1 },
+              include: { crop: { select: { id: true, nameEn: true, nameFil: true } } }
+            });
+            return { id: change.id, status: "applied", rowVersion: created.rowVersion,
+              serverRecord: serializeServerRecord(created) };
+          }
+
+          const updated = await tx.harvestRecord.update({
+            where: { id: change.id },
+            data: { ...recordData, rowVersion: { increment: 1 } },
+            include: { crop: { select: { id: true, nameEn: true, nameFil: true } } }
+          });
+          return { id: change.id, status: "applied", rowVersion: updated.rowVersion,
+            serverRecord: serializeServerRecord(updated) };
+        });
+        results.push(result);
+      } catch (error: any) {
+        if (error && (error.code === "P2002" || error.meta?.target?.includes("id"))) {
+          const existing = await prisma.harvestRecord.findUnique({
+            where: { id: change.id },
+            include: { crop: { select: { id: true, nameEn: true, nameFil: true } } }
+          });
+          if (existing && existing.farmerId === profile.id) {
+            results.push({
+              id: change.id,
+              status: "duplicate",
+              rowVersion: existing.rowVersion,
+              serverRecord: serializeServerRecord(existing)
+            });
+            continue;
+          }
+          results.push({
+            id: change.id,
+            status: "rejected",
+            rowVersion: existing?.rowVersion ?? 0,
+            serverRecord: null,
+            error: {
+              code: existing ? "FORBIDDEN" : "REJECTED",
+              message: existing ? "Not your harvest record" : "Change could not be applied"
+            }
+          });
+          continue;
+        }
+        const code = error instanceof AppError ? error.code : "REJECTED";
+        const message = error instanceof AppError ? error.message : "Change could not be applied";
+        results.push({
+          id: change.id,
+          status: "rejected",
+          rowVersion: 0,
+          serverRecord: null,
+          error: { code, message }
+        });
+      }
+    }
+
+    res.json({ data: results });
+  } catch (error) {
+    next(error);
+  }
+});
+
+harvestsRouter.get("/changes", requireRole("FARMER"), async (req, res, next) => {
+  try {
+    const profile = await getFarmerProfile(req.authUser!.id);
+    const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 500);
+    const cursor = typeof req.query.cursor === "string" ? decodeCursor(req.query.cursor) : null;
+    if (typeof req.query.cursor === "string" && !cursor) {
+      throw new AppError(422, "INVALID_CURSOR", "Invalid sync cursor");
+    }
+
+    const records = await prisma.harvestRecord.findMany({
+      where: {
+        farmerId: profile.id,
+        ...(cursor ? {
+          OR: [
+            { updatedAt: { gt: cursor.updatedAt } },
+            { updatedAt: cursor.updatedAt, id: { gt: cursor.id } }
+          ]
+        } : {})
+      },
+      include: { crop: { select: { id: true, nameEn: true, nameFil: true } } },
+      orderBy: [{ updatedAt: "asc" }, { id: "asc" }],
+      take: limit + 1
+    });
+    const hasMore = records.length > limit;
+    const page = hasMore ? records.slice(0, limit) : records;
+    const last = page[page.length - 1];
+    res.json({
+      data: page.map(serializeServerRecord),
+      nextCursor: last ? encodeCursor(last.updatedAt, last.id) : cursor ? req.query.cursor as string : null,
+      hasMore
+    });
+  } catch (error) {
+    next(error);
+  }
+});
 
 harvestsRouter.get("/", requireRole("FARMER", "COOP_MANAGER", "ADMIN"), async (req, res, next) => {
   try {

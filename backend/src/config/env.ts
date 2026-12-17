@@ -11,7 +11,8 @@ const schema = z.object({
   CORS_ORIGINS: z.string().default("http://localhost:5173"),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   ADMIN_EMAIL: z.email().optional(),
-  ADMIN_PASSWORD: z.string().min(12).optional()
+  ADMIN_PASSWORD: z.string().min(12).optional(),
+  MAX_HARVEST_QUANTITY_KG: z.coerce.number().positive().default(99_999_999.99)
 });
 
 export const env = schema.parse(process.env);
