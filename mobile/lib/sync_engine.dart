@@ -246,7 +246,7 @@ class SyncEngine {
           '/api/v1/harvests/changes',
           queryParameters: {
             'limit': 100,
-            'cursor': cursor,
+            'cursor': ?cursor,
           },
         );
         final records = (response.data['data'] as List).cast<Map>();
