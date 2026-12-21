@@ -28,5 +28,7 @@ For a fresh, empty Supabase project, run `npm run prisma:deploy` to apply all mi
 
 Configure Supabase Auth redirects for the web reset URL (local: `http://localhost:5173/reset-password`) and the mobile deep link `tugmani://reset-password`. Keep the project public key in web/mobile only; the secret key belongs in `backend/.env`. Configure custom SMTP for production.
 
+Android release builds use the application ID `com.devanta404.tugmani`, require a dedicated release keystore, and reject non-HTTPS Supabase/API endpoints. Provide `TUGMANI_RELEASE_STORE_FILE`, `TUGMANI_RELEASE_STORE_PASSWORD`, `TUGMANI_RELEASE_KEY_ALIAS`, and `TUGMANI_RELEASE_KEY_PASSWORD` as Gradle properties or environment variables when building a release APK. Use an absolute keystore path or one relative to `mobile/android/app`; keep the keystore and credentials out of the repository. Local debug builds may continue using the Android emulator's HTTP API URL.
+
 On the current Supabase Free plan, leaked-password protection through HaveIBeenPwned.org is unavailable. Keep the configured minimum password length and complexity requirements as compensating safeguards; revisit enabling leaked-password protection if the project moves to Pro or higher.
 

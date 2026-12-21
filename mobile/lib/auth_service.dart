@@ -7,6 +7,11 @@ const apiBaseUrl = String.fromEnvironment(
   defaultValue: 'http://10.0.2.2:4000/api/v1',
 );
 
+bool isHttpsEndpoint(String value) {
+  final uri = Uri.tryParse(value);
+  return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
+}
+
 class RegistrationPayload {
   const RegistrationPayload({
     required this.fullName,

@@ -67,4 +67,4 @@ jobs:
         working-directory: mobile
       - run: flutter build apk --debug
         working-directory: mobile
-      - run: pwsh -File scripts/scan-secrets.ps1
+      - run: pwsh -File scripts/scan-secrets.ps1 -ApkPath mobile/build/app/outputs/flutter-apk/app-debug.apk

@@ -37,7 +37,7 @@ Stale `SYNCHRONIZING` rows are reset to `PENDING` during startup. Outbox writes 
 - Network and HTTP 5xx/timeout/429 failures are retryable.
 - HTTP 422 and 403 responses are permanent for the submitted item.
 - Backoff policy is 30 seconds, 2 minutes, 10 minutes, 1 hour, capped; maximum attempts is 8.
-- WorkManager is a battery-dependent fallback; connectivity and app resume triggers remain authoritative.
+- Android WorkManager schedules a network-constrained periodic fallback with a 15-minute minimum interval. The operating system controls execution timing, so connectivity and app resume triggers remain the more immediate opportunities to sync; background execution is not guaranteed.
 
 ## Sequence
 

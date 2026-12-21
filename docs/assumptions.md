@@ -14,4 +14,4 @@
 - Mobile and web sign-up call the backend profile endpoint after Supabase `signUp`.
 - Push delivery is intentionally disabled.
 - Buyer inquiries and marketplace matching are not included in Phase 1.
-- Mobile harvest operations require a network connection; the Drift table is not an offline sync queue.
+- Farmer harvest records and crop metadata are cached in Drift, and harvest writes use the offline sync outbox. Cooperative and membership workflows still require a network connection; Android periodic sync is best-effort and operating-system scheduled.

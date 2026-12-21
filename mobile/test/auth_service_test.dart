@@ -6,6 +6,12 @@ import 'package:http/testing.dart';
 import 'package:tugmani_mobile/auth_service.dart';
 
 void main() {
+  test('release endpoint validation accepts HTTPS only', () {
+    expect(isHttpsEndpoint('https://api.example.test/api/v1'), isTrue);
+    expect(isHttpsEndpoint('http://10.0.2.2:4000/api/v1'), isFalse);
+    expect(isHttpsEndpoint('/api/v1'), isFalse);
+  });
+
   test(
     'getHarvests decodes the API list with one authenticated request',
     () async {

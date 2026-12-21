@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:workmanager/workmanager.dart';
 
 import 'auth_service.dart';
+import 'background_sync.dart';
 import 'database.dart';
 import 'workbench.dart';
 
@@ -19,6 +23,10 @@ Future<void> main() async {
   if (supabaseUrl.isEmpty || publishableKey.isEmpty) {
     startupError =
         'Provide SUPABASE_URL and SUPABASE_ANON_KEY using --dart-define.';
+  } else if (kReleaseMode &&
+      (!isHttpsEndpoint(supabaseUrl) || !isHttpsEndpoint(apiBaseUrl))) {
+    startupError =
+        'Release builds require HTTPS for SUPABASE_URL and API_BASE_URL.';
   } else {
     try {
       await Supabase.initialize(
@@ -36,6 +44,20 @@ Future<void> main() async {
       database = AppDatabase();
       await database.customSelect('SELECT 1').getSingle();
       await database.resetStaleSynchronizing();
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        try {
+          await Workmanager().initialize(backgroundSyncDispatcher);
+          await Workmanager().registerPeriodicTask(
+            'tugmani-periodic-harvest-sync',
+            periodicHarvestSyncTask,
+            frequency: const Duration(minutes: 15),
+            constraints: Constraints(networkType: NetworkType.connected),
+            existingWorkPolicy: ExistingWorkPolicy.keep,
+          );
+        } on PlatformException catch (error) {
+          debugPrint('Could not schedule background harvest sync: $error');
+        }
+      }
     } on Exception catch (error) {
       startupError = 'Could not initialize the local database: $error';
       await database?.close();
@@ -215,7 +237,9 @@ class _AuthGateState extends State<AuthGate> {
           await Supabase.instance.client.auth.signOut();
         } else {
           await _restoreCachedProfile();
-          if (mounted) setState(() => _error = 'Connect to refresh your session.');
+          if (mounted) {
+            setState(() => _error = 'Connect to refresh your session.');
+          }
         }
         return;
       }

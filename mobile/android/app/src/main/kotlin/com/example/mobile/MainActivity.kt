@@ -1,4 +1,4 @@
-package com.example.mobile
+package com.devanta404.tugmani
 
 import io.flutter.embedding.android.FlutterActivity
 
