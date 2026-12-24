@@ -127,9 +127,18 @@ describe.skipIf(!realDb)("real database harvest sync", () => {
           .send({ deviceId: testDeviceId, changes: [update] })
       )
     );
-    expect(replays.some((response) => response.body.data[0].status === "applied")).toBe(true);
-    expect(replays.filter((response) => response.body.data[0].status === "duplicate").length).toBe(2);
     const record = await prisma.harvestRecord.findUnique({ where: { id } });
+    console.info("Concurrent update replay diagnostics", JSON.stringify({
+      responses: replays.map((response) => ({
+        httpStatus: response.status,
+        status: response.body.data?.[0]?.status,
+        rowVersion: response.body.data?.[0]?.rowVersion
+      })),
+      finalDbRow: record
+    }, null, 2));
+    expect(replays.map((response) => response.body.data[0].status).sort())
+      .toEqual(["applied", "duplicate", "duplicate"]);
+    expect(replays.map((response) => response.body.data[0].rowVersion)).toEqual([2, 2, 2]);
     expect(record?.rowVersion).toBe(2);
   });
 
@@ -140,18 +149,19 @@ describe.skipIf(!realDb)("real database harvest sync", () => {
       .set("Authorization", "Bearer real-test-token")
       .send({ deviceId: testDeviceId, changes: [change(id, 0, 13)] });
     const deleteChange = { id, op: "delete", baseVersion: 1 };
-    const first = await request(app)
-      .post("/api/v1/harvests/sync")
-      .set("Authorization", "Bearer real-test-token")
-      .send({ deviceId: testDeviceId, changes: [deleteChange] });
-    const second = await request(app)
-      .post("/api/v1/harvests/sync")
-      .set("Authorization", "Bearer real-test-token")
-      .send({ deviceId: testDeviceId, changes: [deleteChange] });
-    expect(first.body.data[0].status).toBe("applied");
-    expect(second.body.data[0].status).toBe("duplicate");
+    const deletions = await Promise.all(
+      [0, 1].map(() =>
+        request(app)
+          .post("/api/v1/harvests/sync")
+          .set("Authorization", "Bearer real-test-token")
+          .send({ deviceId: testDeviceId, changes: [deleteChange] })
+      )
+    );
+    expect(deletions.filter((response) => response.body.data[0].status === "applied")).toHaveLength(1);
+    expect(deletions.filter((response) => response.body.data[0].status === "duplicate")).toHaveLength(1);
     const record = await prisma.harvestRecord.findUnique({ where: { id } });
     expect(record?.deletedAt).not.toBeNull();
+    expect(record?.rowVersion).toBe(2);
   });
 
   it("returns conflict plus serverRecord for stale different data", async () => {
@@ -164,10 +174,12 @@ describe.skipIf(!realDb)("real database harvest sync", () => {
       .post("/api/v1/harvests/sync")
       .set("Authorization", "Bearer real-test-token")
       .send({ deviceId: testDeviceId, changes: [change(id, 1, 15)] });
+    const staleChange = change(id, 1, 16);
+    staleChange.data.clientUpdatedAt = change(id, 1, 15).data.clientUpdatedAt;
     const stale = await request(app)
       .post("/api/v1/harvests/sync")
       .set("Authorization", "Bearer real-test-token")
-      .send({ deviceId: testDeviceId, changes: [change(id, 1, 16)] });
+      .send({ deviceId: testDeviceId, changes: [staleChange] });
     expect(stale.body.data[0].status).toBe("conflict");
     expect(stale.body.data[0].serverRecord.id).toBe(id);
   });

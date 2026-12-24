@@ -287,6 +287,7 @@ harvestsRouter.post("/sync", requireRole("FARMER"), validate(syncBatchSchema), a
             where: { id: change.id },
             include: { crop: { select: { id: true, nameEn: true, nameFil: true } } }
           });
+          const requestHash = changeHash(change);
 
           if (change.op === "delete") {
             if (!existing) {
@@ -301,29 +302,59 @@ harvestsRouter.post("/sync", requireRole("FARMER"), validate(syncBatchSchema), a
               return { id: change.id, status: "duplicate", rowVersion: existing.rowVersion,
                 serverRecord: serializeServerRecord(existing) };
             }
-            if (existing.lastChangeHash === changeHash(change)) {
+            if (existing.lastChangeHash === requestHash) {
               return { id: change.id, status: "duplicate", rowVersion: existing.rowVersion,
                 serverRecord: serializeServerRecord(existing) };
             }
-            if (change.baseVersion < existing.rowVersion) {
+            if (change.baseVersion !== existing.rowVersion) {
               return { id: change.id, status: "conflict", rowVersion: existing.rowVersion,
                 serverRecord: serializeServerRecord(existing) };
             }
-            if (change.baseVersion === existing.rowVersion) {
-              const deleted = await tx.harvestRecord.update({
+            const deletedAt = new Date();
+            const deletion = await tx.harvestRecord.updateMany({
+              where: {
+                id: change.id,
+                farmerId: profile.id,
+                rowVersion: change.baseVersion,
+                deletedAt: null
+              },
+              data: {
+                deletedAt,
+                updatedAt: deletedAt,
+                rowVersion: { increment: 1 },
+                lastChangeHash: requestHash
+              }
+            });
+            if (deletion.count === 1) {
+              const deleted = await tx.harvestRecord.findUnique({
                 where: { id: change.id },
-                data: {
-                  deletedAt: new Date(),
-                  rowVersion: { increment: 1 },
-                  lastChangeHash: changeHash(change)
-                },
                 include: { crop: { select: { id: true, nameEn: true, nameFil: true } } }
               });
+              if (!deleted) {
+                return { id: change.id, status: "rejected", rowVersion: 0, serverRecord: null,
+                  error: { code: "NOT_FOUND", message: "Harvest record was not found" } };
+              }
               return { id: change.id, status: "applied", rowVersion: deleted.rowVersion,
                 serverRecord: serializeServerRecord(deleted) };
             }
-            return { id: change.id, status: "conflict", rowVersion: existing.rowVersion,
-              serverRecord: serializeServerRecord(existing) };
+            const latest = await tx.harvestRecord.findUnique({
+              where: { id: change.id },
+              include: { crop: { select: { id: true, nameEn: true, nameFil: true } } }
+            });
+            if (!latest) {
+              return { id: change.id, status: "rejected", rowVersion: 0, serverRecord: null,
+                error: { code: "NOT_FOUND", message: "Harvest record was not found" } };
+            }
+            if (latest.farmerId !== profile.id) {
+              return { id: change.id, status: "rejected", rowVersion: latest.rowVersion, serverRecord: null,
+                error: { code: "FORBIDDEN", message: "Not your harvest record" } };
+            }
+            if (latest.deletedAt || latest.lastChangeHash === requestHash) {
+              return { id: change.id, status: "duplicate", rowVersion: latest.rowVersion,
+                serverRecord: serializeServerRecord(latest) };
+            }
+            return { id: change.id, status: "conflict", rowVersion: latest.rowVersion,
+              serverRecord: serializeServerRecord(latest) };
           }
 
           const data = change.data;
@@ -348,12 +379,7 @@ harvestsRouter.post("/sync", requireRole("FARMER"), validate(syncBatchSchema), a
               return { id: change.id, status: "duplicate", rowVersion: existing.rowVersion,
                 serverRecord: serializeServerRecord(existing) };
             }
-            if (existing.clientUpdatedAt &&
-                new Date(existing.clientUpdatedAt).toISOString() === new Date(data.clientUpdatedAt).toISOString()) {
-              return { id: change.id, status: "duplicate", rowVersion: existing.rowVersion,
-                serverRecord: serializeServerRecord(existing) };
-            }
-            if (existing.lastChangeHash === changeHash(change)) {
+            if (existing.lastChangeHash === requestHash) {
               return { id: change.id, status: "duplicate", rowVersion: existing.rowVersion,
                 serverRecord: serializeServerRecord(existing) };
             }
@@ -417,7 +443,7 @@ harvestsRouter.post("/sync", requireRole("FARMER"), validate(syncBatchSchema), a
             clientUpdatedAt: new Date(data.clientUpdatedAt),
             serverReceivedAt: now,
             updatedAt: now,
-            lastChangeHash: changeHash(change),
+            lastChangeHash: requestHash,
             deletedAt: null,
             createdBy: req.authUser!.id
           };
@@ -434,13 +460,46 @@ harvestsRouter.post("/sync", requireRole("FARMER"), validate(syncBatchSchema), a
               serverRecord: serializeServerRecord(created) };
           }
 
-          const updated = await tx.harvestRecord.update({
+          const update = await tx.harvestRecord.updateMany({
+            where: {
+              id: change.id,
+              farmerId: profile.id,
+              rowVersion: change.baseVersion,
+              deletedAt: null
+            },
+            data: { ...recordData, rowVersion: { increment: 1 } }
+          });
+          if (update.count === 1) {
+            const updated = await tx.harvestRecord.findUnique({
+              where: { id: change.id },
+              include: { crop: { select: { id: true, nameEn: true, nameFil: true } } }
+            });
+            if (!updated) {
+              return { id: change.id, status: "rejected", rowVersion: 0, serverRecord: null,
+                error: { code: "NOT_FOUND", message: "Harvest record was not found" } };
+            }
+            return { id: change.id, status: "applied", rowVersion: updated.rowVersion,
+              serverRecord: serializeServerRecord(updated) };
+          }
+
+          const latest = await tx.harvestRecord.findUnique({
             where: { id: change.id },
-            data: { ...recordData, rowVersion: { increment: 1 } },
             include: { crop: { select: { id: true, nameEn: true, nameFil: true } } }
           });
-          return { id: change.id, status: "applied", rowVersion: updated.rowVersion,
-            serverRecord: serializeServerRecord(updated) };
+          if (!latest) {
+            return { id: change.id, status: "rejected", rowVersion: 0, serverRecord: null,
+              error: { code: "NOT_FOUND", message: "Harvest record was not found" } };
+          }
+          if (latest.farmerId !== profile.id) {
+            return { id: change.id, status: "rejected", rowVersion: latest.rowVersion, serverRecord: null,
+              error: { code: "FORBIDDEN", message: "Not your harvest record" } };
+          }
+          if (latest.lastChangeHash === requestHash) {
+            return { id: change.id, status: "duplicate", rowVersion: latest.rowVersion,
+              serverRecord: serializeServerRecord(latest) };
+          }
+          return { id: change.id, status: "conflict", rowVersion: latest.rowVersion,
+            serverRecord: serializeServerRecord(latest) };
         });
         results.push(result);
       } catch (error: any) {
