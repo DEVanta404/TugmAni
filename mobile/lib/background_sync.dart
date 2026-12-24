@@ -4,6 +4,7 @@ import 'package:workmanager/workmanager.dart';
 
 import 'auth_service.dart';
 import 'database.dart';
+import 'profile_cache_service.dart';
 import 'sync_engine.dart';
 
 const periodicHarvestSyncTask = 'tugmani.periodicHarvestSync';
@@ -28,6 +29,7 @@ void backgroundSyncDispatcher() {
     if (session == null) return true;
 
     final database = AppDatabase();
+    final api = TugmaniApi();
     try {
       await database.resetStaleSynchronizing();
       final result = await SyncEngine(
@@ -35,8 +37,20 @@ void backgroundSyncDispatcher() {
         baseUrl: apiBaseUrl.replaceFirst('/api/v1', ''),
         accessToken: session.accessToken,
       ).run();
+      if (result['ok'] == true) {
+        try {
+          await refreshProfileCache(
+            api: api,
+            database: database,
+            accessToken: session.accessToken,
+          );
+        } on Exception catch (error) {
+          debugPrint('Could not refresh the profile cache after sync: $error');
+        }
+      }
       return result['ok'] == true;
     } finally {
+      api.close();
       await database.close();
     }
   });

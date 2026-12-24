@@ -387,7 +387,7 @@ class SyncEngine {
             );
       });
 
-      await database.into(database.syncLogs).insert(SyncLogsCompanion.insert(
+      final syncLogId = await database.into(database.syncLogs).insert(SyncLogsCompanion.insert(
             startedAt: started,
             itemsSent: itemsSent,
             applied: applied,
@@ -403,6 +403,7 @@ class SyncEngine {
         'duplicate': duplicate,
         'conflict': conflict,
         'rejected': rejected,
+        'syncLogId': syncLogId,
       };
     } on DioException catch (error) {
       final kind = classifySyncError(dioException: error);
@@ -475,7 +476,7 @@ class SyncEngine {
         }
       });
       failed = outboxCount(itemsSent);
-      await database.into(database.syncLogs).insert(SyncLogsCompanion.insert(
+      final syncLogId = await database.into(database.syncLogs).insert(SyncLogsCompanion.insert(
             startedAt: started,
             itemsSent: itemsSent,
             applied: applied,
@@ -485,7 +486,11 @@ class SyncEngine {
             failed: failed,
             durationMs: DateTime.now().difference(started).inMilliseconds,
           ));
-      return {'ok': false, 'reason': error.message};
+      return {
+        'ok': false,
+        'reason': error.message,
+        'syncLogId': syncLogId,
+      };
     } finally {
       _running = false;
     }

@@ -2897,6 +2897,765 @@ class SyncLogsCompanion extends UpdateCompanion<SyncLog> {
   }
 }
 
+class $ProfileCacheTable extends ProfileCache
+    with TableInfo<$ProfileCacheTable, ProfileCacheData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ProfileCacheTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fullNameMeta = const VerificationMeta(
+    'fullName',
+  );
+  @override
+  late final GeneratedColumn<String> fullName = GeneratedColumn<String>(
+    'full_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _roleMeta = const VerificationMeta('role');
+  @override
+  late final GeneratedColumn<String> role = GeneratedColumn<String>(
+    'role',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _verificationStatusMeta =
+      const VerificationMeta('verificationStatus');
+  @override
+  late final GeneratedColumn<String> verificationStatus =
+      GeneratedColumn<String>(
+        'verification_status',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _cachedAtMeta = const VerificationMeta(
+    'cachedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> cachedAt = GeneratedColumn<DateTime>(
+    'cached_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    userId,
+    fullName,
+    role,
+    verificationStatus,
+    cachedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'profile_cache';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ProfileCacheData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userIdMeta);
+    }
+    if (data.containsKey('full_name')) {
+      context.handle(
+        _fullNameMeta,
+        fullName.isAcceptableOrUnknown(data['full_name']!, _fullNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fullNameMeta);
+    }
+    if (data.containsKey('role')) {
+      context.handle(
+        _roleMeta,
+        role.isAcceptableOrUnknown(data['role']!, _roleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_roleMeta);
+    }
+    if (data.containsKey('verification_status')) {
+      context.handle(
+        _verificationStatusMeta,
+        verificationStatus.isAcceptableOrUnknown(
+          data['verification_status']!,
+          _verificationStatusMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_verificationStatusMeta);
+    }
+    if (data.containsKey('cached_at')) {
+      context.handle(
+        _cachedAtMeta,
+        cachedAt.isAcceptableOrUnknown(data['cached_at']!, _cachedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_cachedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {userId};
+  @override
+  ProfileCacheData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ProfileCacheData(
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      )!,
+      fullName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}full_name'],
+      )!,
+      role: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}role'],
+      )!,
+      verificationStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}verification_status'],
+      )!,
+      cachedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}cached_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ProfileCacheTable createAlias(String alias) {
+    return $ProfileCacheTable(attachedDatabase, alias);
+  }
+}
+
+class ProfileCacheData extends DataClass
+    implements Insertable<ProfileCacheData> {
+  final String userId;
+  final String fullName;
+  final String role;
+  final String verificationStatus;
+  final DateTime cachedAt;
+  const ProfileCacheData({
+    required this.userId,
+    required this.fullName,
+    required this.role,
+    required this.verificationStatus,
+    required this.cachedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['user_id'] = Variable<String>(userId);
+    map['full_name'] = Variable<String>(fullName);
+    map['role'] = Variable<String>(role);
+    map['verification_status'] = Variable<String>(verificationStatus);
+    map['cached_at'] = Variable<DateTime>(cachedAt);
+    return map;
+  }
+
+  ProfileCacheCompanion toCompanion(bool nullToAbsent) {
+    return ProfileCacheCompanion(
+      userId: Value(userId),
+      fullName: Value(fullName),
+      role: Value(role),
+      verificationStatus: Value(verificationStatus),
+      cachedAt: Value(cachedAt),
+    );
+  }
+
+  factory ProfileCacheData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ProfileCacheData(
+      userId: serializer.fromJson<String>(json['userId']),
+      fullName: serializer.fromJson<String>(json['fullName']),
+      role: serializer.fromJson<String>(json['role']),
+      verificationStatus: serializer.fromJson<String>(
+        json['verificationStatus'],
+      ),
+      cachedAt: serializer.fromJson<DateTime>(json['cachedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'userId': serializer.toJson<String>(userId),
+      'fullName': serializer.toJson<String>(fullName),
+      'role': serializer.toJson<String>(role),
+      'verificationStatus': serializer.toJson<String>(verificationStatus),
+      'cachedAt': serializer.toJson<DateTime>(cachedAt),
+    };
+  }
+
+  ProfileCacheData copyWith({
+    String? userId,
+    String? fullName,
+    String? role,
+    String? verificationStatus,
+    DateTime? cachedAt,
+  }) => ProfileCacheData(
+    userId: userId ?? this.userId,
+    fullName: fullName ?? this.fullName,
+    role: role ?? this.role,
+    verificationStatus: verificationStatus ?? this.verificationStatus,
+    cachedAt: cachedAt ?? this.cachedAt,
+  );
+  ProfileCacheData copyWithCompanion(ProfileCacheCompanion data) {
+    return ProfileCacheData(
+      userId: data.userId.present ? data.userId.value : this.userId,
+      fullName: data.fullName.present ? data.fullName.value : this.fullName,
+      role: data.role.present ? data.role.value : this.role,
+      verificationStatus: data.verificationStatus.present
+          ? data.verificationStatus.value
+          : this.verificationStatus,
+      cachedAt: data.cachedAt.present ? data.cachedAt.value : this.cachedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProfileCacheData(')
+          ..write('userId: $userId, ')
+          ..write('fullName: $fullName, ')
+          ..write('role: $role, ')
+          ..write('verificationStatus: $verificationStatus, ')
+          ..write('cachedAt: $cachedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(userId, fullName, role, verificationStatus, cachedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ProfileCacheData &&
+          other.userId == this.userId &&
+          other.fullName == this.fullName &&
+          other.role == this.role &&
+          other.verificationStatus == this.verificationStatus &&
+          other.cachedAt == this.cachedAt);
+}
+
+class ProfileCacheCompanion extends UpdateCompanion<ProfileCacheData> {
+  final Value<String> userId;
+  final Value<String> fullName;
+  final Value<String> role;
+  final Value<String> verificationStatus;
+  final Value<DateTime> cachedAt;
+  final Value<int> rowid;
+  const ProfileCacheCompanion({
+    this.userId = const Value.absent(),
+    this.fullName = const Value.absent(),
+    this.role = const Value.absent(),
+    this.verificationStatus = const Value.absent(),
+    this.cachedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ProfileCacheCompanion.insert({
+    required String userId,
+    required String fullName,
+    required String role,
+    required String verificationStatus,
+    required DateTime cachedAt,
+    this.rowid = const Value.absent(),
+  }) : userId = Value(userId),
+       fullName = Value(fullName),
+       role = Value(role),
+       verificationStatus = Value(verificationStatus),
+       cachedAt = Value(cachedAt);
+  static Insertable<ProfileCacheData> custom({
+    Expression<String>? userId,
+    Expression<String>? fullName,
+    Expression<String>? role,
+    Expression<String>? verificationStatus,
+    Expression<DateTime>? cachedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (userId != null) 'user_id': userId,
+      if (fullName != null) 'full_name': fullName,
+      if (role != null) 'role': role,
+      if (verificationStatus != null) 'verification_status': verificationStatus,
+      if (cachedAt != null) 'cached_at': cachedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ProfileCacheCompanion copyWith({
+    Value<String>? userId,
+    Value<String>? fullName,
+    Value<String>? role,
+    Value<String>? verificationStatus,
+    Value<DateTime>? cachedAt,
+    Value<int>? rowid,
+  }) {
+    return ProfileCacheCompanion(
+      userId: userId ?? this.userId,
+      fullName: fullName ?? this.fullName,
+      role: role ?? this.role,
+      verificationStatus: verificationStatus ?? this.verificationStatus,
+      cachedAt: cachedAt ?? this.cachedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    if (fullName.present) {
+      map['full_name'] = Variable<String>(fullName.value);
+    }
+    if (role.present) {
+      map['role'] = Variable<String>(role.value);
+    }
+    if (verificationStatus.present) {
+      map['verification_status'] = Variable<String>(verificationStatus.value);
+    }
+    if (cachedAt.present) {
+      map['cached_at'] = Variable<DateTime>(cachedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProfileCacheCompanion(')
+          ..write('userId: $userId, ')
+          ..write('fullName: $fullName, ')
+          ..write('role: $role, ')
+          ..write('verificationStatus: $verificationStatus, ')
+          ..write('cachedAt: $cachedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $MembershipCacheTable extends MembershipCache
+    with TableInfo<$MembershipCacheTable, MembershipCacheData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MembershipCacheTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _cooperativeIdMeta = const VerificationMeta(
+    'cooperativeId',
+  );
+  @override
+  late final GeneratedColumn<String> cooperativeId = GeneratedColumn<String>(
+    'cooperative_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _cooperativeNameMeta = const VerificationMeta(
+    'cooperativeName',
+  );
+  @override
+  late final GeneratedColumn<String> cooperativeName = GeneratedColumn<String>(
+    'cooperative_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _membershipRoleMeta = const VerificationMeta(
+    'membershipRole',
+  );
+  @override
+  late final GeneratedColumn<String> membershipRole = GeneratedColumn<String>(
+    'membership_role',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _cachedAtMeta = const VerificationMeta(
+    'cachedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> cachedAt = GeneratedColumn<DateTime>(
+    'cached_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    cooperativeId,
+    cooperativeName,
+    membershipRole,
+    status,
+    cachedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'membership_cache';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MembershipCacheData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('cooperative_id')) {
+      context.handle(
+        _cooperativeIdMeta,
+        cooperativeId.isAcceptableOrUnknown(
+          data['cooperative_id']!,
+          _cooperativeIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_cooperativeIdMeta);
+    }
+    if (data.containsKey('cooperative_name')) {
+      context.handle(
+        _cooperativeNameMeta,
+        cooperativeName.isAcceptableOrUnknown(
+          data['cooperative_name']!,
+          _cooperativeNameMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_cooperativeNameMeta);
+    }
+    if (data.containsKey('membership_role')) {
+      context.handle(
+        _membershipRoleMeta,
+        membershipRole.isAcceptableOrUnknown(
+          data['membership_role']!,
+          _membershipRoleMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_membershipRoleMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('cached_at')) {
+      context.handle(
+        _cachedAtMeta,
+        cachedAt.isAcceptableOrUnknown(data['cached_at']!, _cachedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_cachedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {cooperativeId};
+  @override
+  MembershipCacheData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MembershipCacheData(
+      cooperativeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cooperative_id'],
+      )!,
+      cooperativeName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cooperative_name'],
+      )!,
+      membershipRole: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}membership_role'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      cachedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}cached_at'],
+      )!,
+    );
+  }
+
+  @override
+  $MembershipCacheTable createAlias(String alias) {
+    return $MembershipCacheTable(attachedDatabase, alias);
+  }
+}
+
+class MembershipCacheData extends DataClass
+    implements Insertable<MembershipCacheData> {
+  final String cooperativeId;
+  final String cooperativeName;
+  final String membershipRole;
+  final String status;
+  final DateTime cachedAt;
+  const MembershipCacheData({
+    required this.cooperativeId,
+    required this.cooperativeName,
+    required this.membershipRole,
+    required this.status,
+    required this.cachedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['cooperative_id'] = Variable<String>(cooperativeId);
+    map['cooperative_name'] = Variable<String>(cooperativeName);
+    map['membership_role'] = Variable<String>(membershipRole);
+    map['status'] = Variable<String>(status);
+    map['cached_at'] = Variable<DateTime>(cachedAt);
+    return map;
+  }
+
+  MembershipCacheCompanion toCompanion(bool nullToAbsent) {
+    return MembershipCacheCompanion(
+      cooperativeId: Value(cooperativeId),
+      cooperativeName: Value(cooperativeName),
+      membershipRole: Value(membershipRole),
+      status: Value(status),
+      cachedAt: Value(cachedAt),
+    );
+  }
+
+  factory MembershipCacheData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MembershipCacheData(
+      cooperativeId: serializer.fromJson<String>(json['cooperativeId']),
+      cooperativeName: serializer.fromJson<String>(json['cooperativeName']),
+      membershipRole: serializer.fromJson<String>(json['membershipRole']),
+      status: serializer.fromJson<String>(json['status']),
+      cachedAt: serializer.fromJson<DateTime>(json['cachedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'cooperativeId': serializer.toJson<String>(cooperativeId),
+      'cooperativeName': serializer.toJson<String>(cooperativeName),
+      'membershipRole': serializer.toJson<String>(membershipRole),
+      'status': serializer.toJson<String>(status),
+      'cachedAt': serializer.toJson<DateTime>(cachedAt),
+    };
+  }
+
+  MembershipCacheData copyWith({
+    String? cooperativeId,
+    String? cooperativeName,
+    String? membershipRole,
+    String? status,
+    DateTime? cachedAt,
+  }) => MembershipCacheData(
+    cooperativeId: cooperativeId ?? this.cooperativeId,
+    cooperativeName: cooperativeName ?? this.cooperativeName,
+    membershipRole: membershipRole ?? this.membershipRole,
+    status: status ?? this.status,
+    cachedAt: cachedAt ?? this.cachedAt,
+  );
+  MembershipCacheData copyWithCompanion(MembershipCacheCompanion data) {
+    return MembershipCacheData(
+      cooperativeId: data.cooperativeId.present
+          ? data.cooperativeId.value
+          : this.cooperativeId,
+      cooperativeName: data.cooperativeName.present
+          ? data.cooperativeName.value
+          : this.cooperativeName,
+      membershipRole: data.membershipRole.present
+          ? data.membershipRole.value
+          : this.membershipRole,
+      status: data.status.present ? data.status.value : this.status,
+      cachedAt: data.cachedAt.present ? data.cachedAt.value : this.cachedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MembershipCacheData(')
+          ..write('cooperativeId: $cooperativeId, ')
+          ..write('cooperativeName: $cooperativeName, ')
+          ..write('membershipRole: $membershipRole, ')
+          ..write('status: $status, ')
+          ..write('cachedAt: $cachedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    cooperativeId,
+    cooperativeName,
+    membershipRole,
+    status,
+    cachedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MembershipCacheData &&
+          other.cooperativeId == this.cooperativeId &&
+          other.cooperativeName == this.cooperativeName &&
+          other.membershipRole == this.membershipRole &&
+          other.status == this.status &&
+          other.cachedAt == this.cachedAt);
+}
+
+class MembershipCacheCompanion extends UpdateCompanion<MembershipCacheData> {
+  final Value<String> cooperativeId;
+  final Value<String> cooperativeName;
+  final Value<String> membershipRole;
+  final Value<String> status;
+  final Value<DateTime> cachedAt;
+  final Value<int> rowid;
+  const MembershipCacheCompanion({
+    this.cooperativeId = const Value.absent(),
+    this.cooperativeName = const Value.absent(),
+    this.membershipRole = const Value.absent(),
+    this.status = const Value.absent(),
+    this.cachedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MembershipCacheCompanion.insert({
+    required String cooperativeId,
+    required String cooperativeName,
+    required String membershipRole,
+    required String status,
+    required DateTime cachedAt,
+    this.rowid = const Value.absent(),
+  }) : cooperativeId = Value(cooperativeId),
+       cooperativeName = Value(cooperativeName),
+       membershipRole = Value(membershipRole),
+       status = Value(status),
+       cachedAt = Value(cachedAt);
+  static Insertable<MembershipCacheData> custom({
+    Expression<String>? cooperativeId,
+    Expression<String>? cooperativeName,
+    Expression<String>? membershipRole,
+    Expression<String>? status,
+    Expression<DateTime>? cachedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (cooperativeId != null) 'cooperative_id': cooperativeId,
+      if (cooperativeName != null) 'cooperative_name': cooperativeName,
+      if (membershipRole != null) 'membership_role': membershipRole,
+      if (status != null) 'status': status,
+      if (cachedAt != null) 'cached_at': cachedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MembershipCacheCompanion copyWith({
+    Value<String>? cooperativeId,
+    Value<String>? cooperativeName,
+    Value<String>? membershipRole,
+    Value<String>? status,
+    Value<DateTime>? cachedAt,
+    Value<int>? rowid,
+  }) {
+    return MembershipCacheCompanion(
+      cooperativeId: cooperativeId ?? this.cooperativeId,
+      cooperativeName: cooperativeName ?? this.cooperativeName,
+      membershipRole: membershipRole ?? this.membershipRole,
+      status: status ?? this.status,
+      cachedAt: cachedAt ?? this.cachedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (cooperativeId.present) {
+      map['cooperative_id'] = Variable<String>(cooperativeId.value);
+    }
+    if (cooperativeName.present) {
+      map['cooperative_name'] = Variable<String>(cooperativeName.value);
+    }
+    if (membershipRole.present) {
+      map['membership_role'] = Variable<String>(membershipRole.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (cachedAt.present) {
+      map['cached_at'] = Variable<DateTime>(cachedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MembershipCacheCompanion(')
+          ..write('cooperativeId: $cooperativeId, ')
+          ..write('cooperativeName: $cooperativeName, ')
+          ..write('membershipRole: $membershipRole, ')
+          ..write('status: $status, ')
+          ..write('cachedAt: $cachedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2906,6 +3665,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $CropUnitConversionsTable(this);
   late final $SyncMetaTable syncMeta = $SyncMetaTable(this);
   late final $SyncLogsTable syncLogs = $SyncLogsTable(this);
+  late final $ProfileCacheTable profileCache = $ProfileCacheTable(this);
+  late final $MembershipCacheTable membershipCache = $MembershipCacheTable(
+    this,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2916,6 +3679,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     cropUnitConversions,
     syncMeta,
     syncLogs,
+    profileCache,
+    membershipCache,
   ];
 }
 
@@ -4392,6 +5157,444 @@ typedef $$SyncLogsTableProcessedTableManager =
       SyncLog,
       PrefetchHooks Function()
     >;
+typedef $$ProfileCacheTableCreateCompanionBuilder =
+    ProfileCacheCompanion Function({
+      required String userId,
+      required String fullName,
+      required String role,
+      required String verificationStatus,
+      required DateTime cachedAt,
+      Value<int> rowid,
+    });
+typedef $$ProfileCacheTableUpdateCompanionBuilder =
+    ProfileCacheCompanion Function({
+      Value<String> userId,
+      Value<String> fullName,
+      Value<String> role,
+      Value<String> verificationStatus,
+      Value<DateTime> cachedAt,
+      Value<int> rowid,
+    });
+
+class $$ProfileCacheTableFilterComposer
+    extends Composer<_$AppDatabase, $ProfileCacheTable> {
+  $$ProfileCacheTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fullName => $composableBuilder(
+    column: $table.fullName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get role => $composableBuilder(
+    column: $table.role,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get verificationStatus => $composableBuilder(
+    column: $table.verificationStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get cachedAt => $composableBuilder(
+    column: $table.cachedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ProfileCacheTableOrderingComposer
+    extends Composer<_$AppDatabase, $ProfileCacheTable> {
+  $$ProfileCacheTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fullName => $composableBuilder(
+    column: $table.fullName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get role => $composableBuilder(
+    column: $table.role,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get verificationStatus => $composableBuilder(
+    column: $table.verificationStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get cachedAt => $composableBuilder(
+    column: $table.cachedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ProfileCacheTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ProfileCacheTable> {
+  $$ProfileCacheTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<String> get fullName =>
+      $composableBuilder(column: $table.fullName, builder: (column) => column);
+
+  GeneratedColumn<String> get role =>
+      $composableBuilder(column: $table.role, builder: (column) => column);
+
+  GeneratedColumn<String> get verificationStatus => $composableBuilder(
+    column: $table.verificationStatus,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get cachedAt =>
+      $composableBuilder(column: $table.cachedAt, builder: (column) => column);
+}
+
+class $$ProfileCacheTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ProfileCacheTable,
+          ProfileCacheData,
+          $$ProfileCacheTableFilterComposer,
+          $$ProfileCacheTableOrderingComposer,
+          $$ProfileCacheTableAnnotationComposer,
+          $$ProfileCacheTableCreateCompanionBuilder,
+          $$ProfileCacheTableUpdateCompanionBuilder,
+          (
+            ProfileCacheData,
+            BaseReferences<_$AppDatabase, $ProfileCacheTable, ProfileCacheData>,
+          ),
+          ProfileCacheData,
+          PrefetchHooks Function()
+        > {
+  $$ProfileCacheTableTableManager(_$AppDatabase db, $ProfileCacheTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ProfileCacheTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ProfileCacheTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ProfileCacheTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> userId = const Value.absent(),
+                Value<String> fullName = const Value.absent(),
+                Value<String> role = const Value.absent(),
+                Value<String> verificationStatus = const Value.absent(),
+                Value<DateTime> cachedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ProfileCacheCompanion(
+                userId: userId,
+                fullName: fullName,
+                role: role,
+                verificationStatus: verificationStatus,
+                cachedAt: cachedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String userId,
+                required String fullName,
+                required String role,
+                required String verificationStatus,
+                required DateTime cachedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => ProfileCacheCompanion.insert(
+                userId: userId,
+                fullName: fullName,
+                role: role,
+                verificationStatus: verificationStatus,
+                cachedAt: cachedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ProfileCacheTable, ProfileCacheData>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ProfileCacheTable,
+                    ProfileCacheData
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ProfileCacheTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ProfileCacheTable,
+      ProfileCacheData,
+      $$ProfileCacheTableFilterComposer,
+      $$ProfileCacheTableOrderingComposer,
+      $$ProfileCacheTableAnnotationComposer,
+      $$ProfileCacheTableCreateCompanionBuilder,
+      $$ProfileCacheTableUpdateCompanionBuilder,
+      (
+        ProfileCacheData,
+        BaseReferences<_$AppDatabase, $ProfileCacheTable, ProfileCacheData>,
+      ),
+      ProfileCacheData,
+      PrefetchHooks Function()
+    >;
+typedef $$MembershipCacheTableCreateCompanionBuilder =
+    MembershipCacheCompanion Function({
+      required String cooperativeId,
+      required String cooperativeName,
+      required String membershipRole,
+      required String status,
+      required DateTime cachedAt,
+      Value<int> rowid,
+    });
+typedef $$MembershipCacheTableUpdateCompanionBuilder =
+    MembershipCacheCompanion Function({
+      Value<String> cooperativeId,
+      Value<String> cooperativeName,
+      Value<String> membershipRole,
+      Value<String> status,
+      Value<DateTime> cachedAt,
+      Value<int> rowid,
+    });
+
+class $$MembershipCacheTableFilterComposer
+    extends Composer<_$AppDatabase, $MembershipCacheTable> {
+  $$MembershipCacheTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get cooperativeId => $composableBuilder(
+    column: $table.cooperativeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get cooperativeName => $composableBuilder(
+    column: $table.cooperativeName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get membershipRole => $composableBuilder(
+    column: $table.membershipRole,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get cachedAt => $composableBuilder(
+    column: $table.cachedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MembershipCacheTableOrderingComposer
+    extends Composer<_$AppDatabase, $MembershipCacheTable> {
+  $$MembershipCacheTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get cooperativeId => $composableBuilder(
+    column: $table.cooperativeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get cooperativeName => $composableBuilder(
+    column: $table.cooperativeName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get membershipRole => $composableBuilder(
+    column: $table.membershipRole,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get cachedAt => $composableBuilder(
+    column: $table.cachedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MembershipCacheTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MembershipCacheTable> {
+  $$MembershipCacheTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get cooperativeId => $composableBuilder(
+    column: $table.cooperativeId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get cooperativeName => $composableBuilder(
+    column: $table.cooperativeName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get membershipRole => $composableBuilder(
+    column: $table.membershipRole,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get cachedAt =>
+      $composableBuilder(column: $table.cachedAt, builder: (column) => column);
+}
+
+class $$MembershipCacheTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MembershipCacheTable,
+          MembershipCacheData,
+          $$MembershipCacheTableFilterComposer,
+          $$MembershipCacheTableOrderingComposer,
+          $$MembershipCacheTableAnnotationComposer,
+          $$MembershipCacheTableCreateCompanionBuilder,
+          $$MembershipCacheTableUpdateCompanionBuilder,
+          (
+            MembershipCacheData,
+            BaseReferences<
+              _$AppDatabase,
+              $MembershipCacheTable,
+              MembershipCacheData
+            >,
+          ),
+          MembershipCacheData,
+          PrefetchHooks Function()
+        > {
+  $$MembershipCacheTableTableManager(
+    _$AppDatabase db,
+    $MembershipCacheTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MembershipCacheTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MembershipCacheTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MembershipCacheTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> cooperativeId = const Value.absent(),
+                Value<String> cooperativeName = const Value.absent(),
+                Value<String> membershipRole = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<DateTime> cachedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MembershipCacheCompanion(
+                cooperativeId: cooperativeId,
+                cooperativeName: cooperativeName,
+                membershipRole: membershipRole,
+                status: status,
+                cachedAt: cachedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String cooperativeId,
+                required String cooperativeName,
+                required String membershipRole,
+                required String status,
+                required DateTime cachedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => MembershipCacheCompanion.insert(
+                cooperativeId: cooperativeId,
+                cooperativeName: cooperativeName,
+                membershipRole: membershipRole,
+                status: status,
+                cachedAt: cachedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$MembershipCacheTable, MembershipCacheData>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $MembershipCacheTable,
+                    MembershipCacheData
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MembershipCacheTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MembershipCacheTable,
+      MembershipCacheData,
+      $$MembershipCacheTableFilterComposer,
+      $$MembershipCacheTableOrderingComposer,
+      $$MembershipCacheTableAnnotationComposer,
+      $$MembershipCacheTableCreateCompanionBuilder,
+      $$MembershipCacheTableUpdateCompanionBuilder,
+      (
+        MembershipCacheData,
+        BaseReferences<
+          _$AppDatabase,
+          $MembershipCacheTable,
+          MembershipCacheData
+        >,
+      ),
+      MembershipCacheData,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -4406,4 +5609,8 @@ class $AppDatabaseManager {
       $$SyncMetaTableTableManager(_db, _db.syncMeta);
   $$SyncLogsTableTableManager get syncLogs =>
       $$SyncLogsTableTableManager(_db, _db.syncLogs);
+  $$ProfileCacheTableTableManager get profileCache =>
+      $$ProfileCacheTableTableManager(_db, _db.profileCache);
+  $$MembershipCacheTableTableManager get membershipCache =>
+      $$MembershipCacheTableTableManager(_db, _db.membershipCache);
 }

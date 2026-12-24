@@ -2,36 +2,23 @@
 
 Status: **Not yet executed**.
 
-The 100-record reconnect-and-sync run could not be performed in this environment because it requires:
+The debug-only mobile harness runs this measurement against the configured
+backend using the normal `SyncEngine`. It creates 100 records, syncs them,
+applies 5 edits and 3 deletes, and induces 2 stale-version conflicts using the
+opt-in, development-only metrics endpoint. The endpoint also returns counts from
+a PostgreSQL query scoped to the authenticated farmer and generated record IDs.
 
-1. A live PostgreSQL test database.
-2. A running backend with Supabase-authenticated test users.
-3. A usable Android emulator or device with controllable network state.
+No measured values are filled in until a developer runs the harness against an
+isolated development backend. The generated Markdown report is copied
+from the harness and can replace this template.
 
-No fabricated success, conflict, retry, or duplicate numbers are reported.
+## Report fields
 
-## Required final method
-
-- Create 100 harvest records while offline.
-- Create 5 additional edits and 3 deletes.
-- Force 2 server conflicts.
-- Reconnect and run the sync engine.
-- Capture `sync_log` rows.
-- Query PostgreSQL for:
-  - records created,
-  - synced records,
-  - duplicate PostgreSQL IDs,
-  - tombstones,
-  - row versions,
-  - conflict records.
-
-## Required final report fields
-
-- Records created
-- Synced
-- Success rate
-- Duplicate PostgreSQL records
+- Records created in Drift
+- PostgreSQL records synced
+- Applied operations and success rate
+- Duplicate sync responses and duplicate PostgreSQL IDs
 - Conflicts detected
-- Average sync duration
-- Maximum sync duration
-- Retries used
+- Retries used (additional item submissions beyond the 110 planned operations)
+- Average and maximum sync duration from `sync_log`
+- PostgreSQL tombstones and row-version range

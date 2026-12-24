@@ -32,3 +32,7 @@ Android release builds use the application ID `com.devanta404.tugmani`, require 
 
 On the current Supabase Free plan, leaked-password protection through HaveIBeenPwned.org is unavailable. Keep the configured minimum password length and complexity requirements as compensating safeguards; revisit enabling leaked-password protection if the project moves to Pro or higher.
 
+## Debug sync metrics harness
+
+The mobile debug build exposes the Phase 2 metrics screen after tapping the app bar title seven times. Enable `SYNC_METRICS_HARNESS_ENABLED=true` only on a development backend; the setting defaults to `false`, and the test-only endpoints are not registered outside development. The harness creates 100 harvest records and leaves them in the database. Copy its Markdown report into `docs/evaluation/phase2-sync-metrics.md` after reviewing the run.
+

@@ -87,7 +87,7 @@ class TugmaniApi {
   void close() => _client.close();
 
   Future<AppProfile> getCurrentProfile(String accessToken) async {
-    final data = await _requestData('GET', '/auth/me', accessToken);
+    final data = await _requestData('GET', '/me', accessToken);
     return AppProfile.fromJson(data);
   }
 
@@ -142,6 +142,38 @@ class TugmaniApi {
 
   Future<List<Map<String, dynamic>>> getMemberships(String accessToken) =>
       _requestList('GET', '/memberships', accessToken);
+
+  Future<int> forceMetricsHarnessConflicts(
+    String accessToken,
+    List<String> ids,
+  ) async {
+    final data = await _requestData(
+      'POST',
+      '/harvests/metrics-harness/force-conflict',
+      accessToken,
+      {'ids': ids},
+    );
+    return data['bumped'] as int;
+  }
+
+  Future<void> checkMetricsHarnessEnabled(String accessToken) async {
+    await _requestData(
+      'GET',
+      '/harvests/metrics-harness/status',
+      accessToken,
+    );
+  }
+
+  Future<Map<String, dynamic>> getMetricsHarnessCounts(
+    String accessToken,
+    List<String> ids,
+  ) =>
+      _requestData(
+        'POST',
+        '/harvests/metrics-harness/counts',
+        accessToken,
+        {'ids': ids},
+      );
 
   Future<Map<String, dynamic>> requestMembership(
     String accessToken,

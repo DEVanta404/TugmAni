@@ -226,7 +226,7 @@ void main() {
       expect(record.lastError, null);
     });
 
-    test('v1 persisted database migrates to v2 and keeps data', () async {
+    test('v1 persisted database migrates to the current schema and keeps data', () async {
       final directory = await Directory.systemTemp.createTemp(
         'tugmani_migration_test',
       );
@@ -259,9 +259,13 @@ void main() {
       final row = await database
           .select(database.harvestRecords)
           .getSingle();
+      final version = await database
+          .customSelect('PRAGMA user_version')
+          .getSingle();
       expect(row.id, 'one');
       expect(row.quantityKg, 5);
       expect(row.baseVersion, 0);
+      expect(version.data['user_version'], 3);
     });
   });
 }

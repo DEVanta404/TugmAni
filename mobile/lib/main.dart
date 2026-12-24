@@ -1,9 +1,7 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:workmanager/workmanager.dart';
@@ -11,6 +9,7 @@ import 'package:workmanager/workmanager.dart';
 import 'auth_service.dart';
 import 'background_sync.dart';
 import 'database.dart';
+import 'profile_cache_service.dart';
 import 'workbench.dart';
 
 Future<void> main() async {
@@ -137,9 +136,8 @@ class AuthGate extends StatefulWidget {
   State<AuthGate> createState() => _AuthGateState();
 }
 
-class _AuthGateState extends State<AuthGate> {
+class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
   final _api = TugmaniApi();
-  final _secureStorage = const FlutterSecureStorage();
   final _profileLoads = <String, Future<void>>{};
   StreamSubscription<AuthState>? _authSubscription;
   Session? _session;
@@ -153,6 +151,7 @@ class _AuthGateState extends State<AuthGate> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _session = Supabase.instance.client.auth.currentSession;
     unawaited(_loadProfile(_session));
     _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((
@@ -164,6 +163,28 @@ class _AuthGateState extends State<AuthGate> {
       }
       unawaited(_loadProfile(state.session));
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshProfileOnResume());
+    }
+  }
+
+  Future<void> _refreshProfileOnResume() async {
+    final session = _session;
+    if (session == null) return;
+    try {
+      final profile = await refreshProfileCache(
+        api: _api,
+        database: widget.database,
+        accessToken: session.accessToken,
+      );
+      if (mounted) setState(() => _profile = profile);
+    } on Exception {
+      await _restoreCachedProfile(session);
+    }
   }
 
   Future<void> _loadProfile(Session? session) async {
@@ -201,15 +222,22 @@ class _AuthGateState extends State<AuthGate> {
     }
   }
 
-  Future<void> _restoreCachedProfile() async {
+  Future<void> _restoreCachedProfile(Session session) async {
     try {
-      final raw = await _secureStorage.read(key: 'tugmani_cached_profile');
-      if (raw == null) return;
-      final profile =
-          AppProfile.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      final cached = await (widget.database.select(widget.database.profileCache)
+            ..where((row) => row.userId.equals(session.user.id)))
+          .getSingleOrNull();
+      if (cached == null) return;
+      final profile = AppProfile(
+        id: cached.userId,
+        email: session.user.email ?? '',
+        fullName: cached.fullName,
+        role: cached.role,
+        verificationStatus: cached.verificationStatus,
+      );
       if (mounted) setState(() => _profile = profile);
     } on Exception {
-      // Keep the session and allow a later network profile refresh.
+      if (mounted) setState(() => _error = 'Could not read the cached profile.');
     }
   }
 
@@ -223,10 +251,10 @@ class _AuthGateState extends State<AuthGate> {
     }
     AppProfile? profile;
     try {
-      profile = await _api.getCurrentProfile(session.accessToken);
-      await _secureStorage.write(
-        key: 'tugmani_cached_profile',
-        value: jsonEncode(profile.toJson()),
+      profile = await refreshProfileCache(
+        api: _api,
+        database: widget.database,
+        accessToken: session.accessToken,
       );
       if (mounted) setState(() => _profile = profile);
     } on ApiException catch (error) {
@@ -236,7 +264,7 @@ class _AuthGateState extends State<AuthGate> {
             error.code == 'ACCOUNT_SUSPENDED') {
           await Supabase.instance.client.auth.signOut();
         } else {
-          await _restoreCachedProfile();
+          await _restoreCachedProfile(session);
           if (mounted) {
             setState(() => _error = 'Connect to refresh your session.');
           }
@@ -247,12 +275,14 @@ class _AuthGateState extends State<AuthGate> {
       if (draft != null) {
         try {
           profile = await _api.registerProfile(session.accessToken, draft);
+          await _cacheProfile(profile);
           _registrationDraft = null;
           if (mounted) setState(() => _profile = profile);
         } on ApiException catch (registrationError) {
           if (registrationError.code == 'PROFILE_EXISTS') {
             try {
               profile = await _api.getCurrentProfile(session.accessToken);
+              await _cacheProfile(profile);
               _registrationDraft = null;
               if (mounted) setState(() => _profile = profile);
             } on Exception catch (retryError) {
@@ -271,7 +301,7 @@ class _AuthGateState extends State<AuthGate> {
         setState(() => _needsProfile = true);
       }
     } on Exception {
-      await _restoreCachedProfile();
+      await _restoreCachedProfile(session);
       if (mounted) {
         setState(() => _error =
             'Connect to refresh your session. Offline harvest entry is available.');
@@ -280,6 +310,15 @@ class _AuthGateState extends State<AuthGate> {
       if (mounted) setState(() => _loading = false);
     }
   }
+
+  Future<void> _cacheProfile(AppProfile profile) =>
+      widget.database.cacheProfile(
+        userId: profile.id,
+        fullName: profile.fullName,
+        role: profile.role,
+        verificationStatus: profile.verificationStatus,
+        cachedAt: DateTime.now().toUtc(),
+      );
 
   Future<void> _signIn(String email, String password) async {
     await Supabase.instance.client.auth.signInWithPassword(
@@ -307,6 +346,7 @@ class _AuthGateState extends State<AuthGate> {
       throw StateError('Sign in before completing registration.');
     }
     final profile = await _api.registerProfile(session.accessToken, payload);
+    await _cacheProfile(profile);
     _registrationDraft = null;
     if (mounted) {
       setState(() {
@@ -333,7 +373,10 @@ class _AuthGateState extends State<AuthGate> {
 
   Future<void> _signOut() async {
     try {
-      await Supabase.instance.client.auth.signOut();
+      await signOutAndClearProfileCache(
+        database: widget.database,
+        signOut: () => Supabase.instance.client.auth.signOut(),
+      );
     } on Exception catch (error) {
       if (mounted) setState(() => _error = error.toString());
     }
@@ -341,6 +384,7 @@ class _AuthGateState extends State<AuthGate> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     unawaited(_authSubscription?.cancel());
     _api.close();
     unawaited(widget.database.close());

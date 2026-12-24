@@ -34,6 +34,13 @@ const syncBatchSchema = z.object({
   }).passthrough()).max(50)
 });
 
+const metricsHarnessIdsSchema = z.object({
+  ids: z.array(z.uuid()).length(2).refine((ids) => new Set(ids).size === 2)
+});
+const metricsHarnessCountSchema = z.object({
+  ids: z.array(z.uuid()).length(100).refine((ids) => new Set(ids).size === 100)
+});
+
 const createHarvestSchema = z.object({
   id: z.uuid().optional(),
   cropId: z.uuid(),
@@ -169,6 +176,102 @@ function decodeCursor(cursor: string): { updatedAt: Date; id: string } | null {
   } catch {
     return null;
   }
+}
+
+if (env.NODE_ENV === "development" && env.SYNC_METRICS_HARNESS_ENABLED) {
+  harvestsRouter.get(
+    "/metrics-harness/status",
+    requireRole("FARMER"),
+    (_req, res) => res.json({ data: { enabled: true } })
+  );
+
+  harvestsRouter.post(
+    "/metrics-harness/force-conflict",
+    requireRole("FARMER"),
+    validate(metricsHarnessIdsSchema),
+    async (req, res, next) => {
+      try {
+        const profile = await getFarmerProfile(req.authUser!.id);
+        const { ids } = req.body as z.infer<typeof metricsHarnessIdsSchema>;
+        const bumped = await prisma.$transaction(async (tx) => {
+          const records = await tx.harvestRecord.findMany({
+            where: {
+              id: { in: ids },
+              farmerId: profile.id,
+              deletedAt: null
+            },
+            select: { id: true }
+          });
+          if (records.length !== ids.length) {
+            throw new AppError(
+              404,
+              "METRICS_RECORDS_NOT_FOUND",
+              "The requested active test records were not found"
+            );
+          }
+          const result = await tx.harvestRecord.updateMany({
+            where: {
+              id: { in: ids },
+              farmerId: profile.id,
+              deletedAt: null
+            },
+            data: { rowVersion: { increment: 1 } }
+          });
+          if (result.count !== ids.length) {
+            throw new AppError(
+              409,
+              "METRICS_CONFLICT_BUMP_FAILED",
+              "Could not bump both test records"
+            );
+          }
+          return result.count;
+        });
+        res.json({ data: { bumped } });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  harvestsRouter.post(
+    "/metrics-harness/counts",
+    requireRole("FARMER"),
+    validate(metricsHarnessCountSchema),
+    async (req, res, next) => {
+      try {
+        const profile = await getFarmerProfile(req.authUser!.id);
+        const { ids } = req.body as z.infer<typeof metricsHarnessCountSchema>;
+        const [counts] = await prisma.$queryRaw<Array<{
+          record_count: string;
+          duplicate_count: string;
+          tombstone_count: string;
+          min_row_version: number | null;
+          max_row_version: number | null;
+        }>>`
+          SELECT
+            COUNT(*)::text AS record_count,
+            (COUNT(*) - COUNT(DISTINCT id))::text AS duplicate_count,
+            COUNT(*) FILTER (WHERE deleted_at IS NOT NULL)::text AS tombstone_count,
+            MIN(row_version)::int AS min_row_version,
+            MAX(row_version)::int AS max_row_version
+          FROM harvest_records
+          WHERE farmer_id = ${profile.id}::uuid
+            AND id IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})
+        `;
+        res.json({
+          data: {
+            records: Number(counts.record_count),
+            duplicateIds: Number(counts.duplicate_count),
+            tombstones: Number(counts.tombstone_count),
+            minRowVersion: counts.min_row_version,
+            maxRowVersion: counts.max_row_version
+          }
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
 }
 
 harvestsRouter.post("/sync", requireRole("FARMER"), validate(syncBatchSchema), async (req, res, next) => {

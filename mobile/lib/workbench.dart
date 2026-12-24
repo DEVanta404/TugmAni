@@ -1,14 +1,18 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:drift/drift.dart' hide Column;
 import 'package:uuid/uuid.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:intl/intl.dart';
 
 import 'auth_service.dart';
 import 'database.dart';
+import 'profile_cache_service.dart';
 import 'sync_engine.dart';
+import 'sync_metrics_harness.dart';
 
 class MobileWorkbench extends StatefulWidget {
   const MobileWorkbench({
@@ -225,8 +229,13 @@ class _MobileWorkbenchState extends State<MobileWorkbench>
   bool _loading = true;
   bool _busy = false;
   bool _syncBusy = false;
+  bool _metricsHarnessOpen = false;
+  int _developerTitleTaps = 0;
+  DateTime? _developerTitleTapStartedAt;
   int _conflictCount = 0;
   int _failedCount = 0;
+  ProfileCacheData? _cachedProfile;
+  List<MembershipCacheData> _cachedMemberships = [];
   String? _error;
   String? _message;
   String? _selectedCropId;
@@ -267,6 +276,7 @@ class _MobileWorkbenchState extends State<MobileWorkbench>
 
   Future<void> _initialLoad() async {
     try {
+      await _loadCachedDashboardProfile();
       await _refresh();
       await _syncNow();
     } on Exception catch (error) {
@@ -308,6 +318,20 @@ class _MobileWorkbenchState extends State<MobileWorkbench>
         }
 
       }
+    });
+  }
+
+  Future<void> _loadCachedDashboardProfile() async {
+    final profile = await (widget.database.select(widget.database.profileCache)
+          ..where((row) => row.userId.equals(widget.profile.id)))
+        .getSingleOrNull();
+    final memberships = await widget.database
+        .select(widget.database.membershipCache)
+        .get();
+    if (!mounted) return;
+    setState(() {
+      _cachedProfile = profile;
+      _cachedMemberships = memberships;
     });
   }
 
@@ -422,7 +446,7 @@ class _MobileWorkbenchState extends State<MobileWorkbench>
   }
 
   Future<void> _syncNow() async {
-    if (_syncBusy) return;
+    if (_syncBusy || _metricsHarnessOpen) return;
     setState(() => _syncBusy = true);
     try {
       final engine = SyncEngine(
@@ -430,13 +454,64 @@ class _MobileWorkbenchState extends State<MobileWorkbench>
         baseUrl: apiBaseUrl.replaceFirst('/api/v1', ''),
         accessToken: widget.accessToken,
       );
-      await engine.run();
+      final result = await engine.run();
+      if (result['ok'] == true) {
+        try {
+          await refreshProfileCache(
+            api: _api,
+            database: widget.database,
+            accessToken: widget.accessToken,
+          );
+        } on Exception catch (error) {
+          debugPrint('Could not refresh the profile cache after sync: $error');
+        }
+      }
+      await _loadCachedDashboardProfile();
       await _loadCachedCrops();
       await _loadCachedHarvests();
     } catch (_) {
       // Network and authentication failures leave the local outbox intact.
     } finally {
       if (mounted) setState(() => _syncBusy = false);
+    }
+  }
+
+  void _handleDeveloperTitleTap() {
+    if (!kDebugMode) return;
+    final now = DateTime.now();
+    if (_developerTitleTapStartedAt == null ||
+        now.difference(_developerTitleTapStartedAt!) >
+            const Duration(seconds: 3)) {
+      _developerTitleTapStartedAt = now;
+      _developerTitleTaps = 0;
+    }
+    _developerTitleTaps++;
+    if (_developerTitleTaps < 7) return;
+    _developerTitleTaps = 0;
+    _developerTitleTapStartedAt = null;
+    unawaited(_openMetricsHarness());
+  }
+
+  Future<void> _openMetricsHarness() async {
+    if (_syncBusy) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Wait for the current sync to finish.')),
+      );
+      return;
+    }
+    _metricsHarnessOpen = true;
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => SyncMetricsHarnessScreen(
+            database: widget.database,
+            accessToken: widget.accessToken,
+            profile: widget.profile,
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _metricsHarnessOpen = false);
     }
   }
 
@@ -699,17 +774,37 @@ class _MobileWorkbenchState extends State<MobileWorkbench>
     );
   }
 
-  Widget _homePage() => ListView(
+  Widget _homePage() {
+    if (widget.profile.role == 'FARMER' && _cachedProfile == null) {
+      return const Center(child: Text('Profile cache is unavailable.'));
+    }
+
+    final dashboardRole =
+        widget.profile.role == 'FARMER' ? _cachedProfile!.role : widget.profile.role;
+    final dashboardName =
+        widget.profile.role == 'FARMER' ? _cachedProfile!.fullName : widget.profile.fullName;
+    final activeMemberships = _cachedMemberships
+        .where((membership) => membership.status == 'ACTIVE')
+        .toList();
+
+    return ListView(
     padding: const EdgeInsets.all(20),
     children: [
       Text(
-        'Welcome, ${widget.profile.fullName}',
+        'Welcome, $dashboardName',
         style: Theme.of(context).textTheme.headlineSmall,
       ),
       const SizedBox(height: 8),
-      Text(widget.profile.role.replaceAll('_', ' ')),
-      const SizedBox(height: 20),
+      Text(dashboardRole.replaceAll('_', ' ')),
       if (widget.profile.role == 'FARMER') ...[
+        const SizedBox(height: 4),
+        Text(
+          'Last updated: ${DateFormat.yMMMd().add_jm().format(_cachedProfile!.cachedAt.toLocal())}',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
+      const SizedBox(height: 20),
+      if (dashboardRole == 'FARMER') ...[
         Text('Harvests recorded: ${_harvests.length}'),
         if (_conflictCount > 0)
           FilledButton.icon(
@@ -729,15 +824,20 @@ class _MobileWorkbenchState extends State<MobileWorkbench>
             icon: const Icon(Icons.refresh),
             label: Text('Retry $_failedCount failed'),
           ),
-        Text(
-          'Cooperative memberships: ${_memberships.where((item) => item['status'] == 'ACTIVE').length} active',
-        ),
-      ] else if (widget.profile.role == 'COOP_MANAGER') ...[
+        if (activeMemberships.isEmpty)
+          const Text('Not yet linked to a cooperative')
+        else
+          ...activeMemberships.map(
+            (membership) => Text(
+              'Cooperative: ${membership.cooperativeName} · ${membership.membershipRole}',
+            ),
+          ),
+      ] else if (dashboardRole == 'COOP_MANAGER') ...[
         Text('Cooperatives managed: ${_cooperatives.length}'),
         Text(
           'Pending member requests: ${_memberships.where((item) => item['status'] == 'PENDING' && item['membershipRole'] == 'MEMBER').length}',
         ),
-      ] else if (widget.profile.role == 'ADMIN') ...[
+      ] else if (dashboardRole == 'ADMIN') ...[
         Text(
           'Pending accounts: ${_users.where((item) => item['verificationStatus'] == 'PENDING').length}',
         ),
@@ -750,6 +850,7 @@ class _MobileWorkbenchState extends State<MobileWorkbench>
         ),
     ],
   );
+  }
 
   Widget _harvestPage() {
     if (widget.profile.role != 'FARMER' &&
@@ -1091,7 +1192,12 @@ class _MobileWorkbenchState extends State<MobileWorkbench>
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(_pages[_index].$1),
+      title: kDebugMode
+          ? GestureDetector(
+              onTap: _handleDeveloperTitleTap,
+              child: Text(_pages[_index].$1),
+            )
+          : Text(_pages[_index].$1),
       actions: [
         IconButton(
           tooltip: 'Log out',
