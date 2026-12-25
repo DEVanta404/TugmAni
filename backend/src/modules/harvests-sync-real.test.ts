@@ -2,8 +2,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import express from "express";
 import request from "supertest";
 
-const realDb = process.env.TEST_DATABASE_URL;
 const testUserId = "10000000-0000-4000-8000-000000000001";
+const testCropId = "20000000-0000-4000-8000-000000000100";
 
 const getUser = vi.hoisted(() => vi.fn());
 vi.mock("../lib/supabase.js", () => ({
@@ -23,20 +23,67 @@ function testUuid(n: number) {
   return `20000000-0000-4000-8000-${n.toString().padStart(12, "0")}`;
 }
 
+function assertSafeTestDatabase() {
+  const testDatabaseUrl = process.env.TEST_DATABASE_URL;
+  const appDatabaseUrl = process.env.DATABASE_URL;
+  const ci = process.env.CI === "true";
+  const forbiddenHostPattern = /supabase\.co|pooler\.supabase\.com/i;
+
+  function parseDatabaseUrl(name: string, value: string | undefined): URL {
+    if (!value) {
+      throw new Error(`${name} must be set before running real database tests`);
+    }
+    if (forbiddenHostPattern.test(value)) {
+      throw new Error(`${name} must not point to Supabase`);
+    }
+
+    let url: URL;
+    try {
+      url = new URL(value);
+    } catch {
+      throw new Error(`${name} must be a valid PostgreSQL URL`);
+    }
+    if (url.protocol !== "postgres:" && url.protocol !== "postgresql:") {
+      throw new Error(`${name} must be a PostgreSQL URL`);
+    }
+    return url;
+  }
+
+  const testUrl = parseDatabaseUrl("TEST_DATABASE_URL", testDatabaseUrl);
+  const appUrl = parseDatabaseUrl("DATABASE_URL", appDatabaseUrl);
+  const testHost = testUrl.hostname.toLowerCase();
+  const isLoopback = testHost === "localhost" || testHost === "127.0.0.1";
+  const isCiServiceHost = ci && testHost === "postgres";
+  const databaseName = decodeURIComponent(testUrl.pathname.replace(/^\/+/, ""));
+
+  if (!isLoopback && !isCiServiceHost) {
+    throw new Error("TEST_DATABASE_URL must use localhost, 127.0.0.1, or the CI postgres service");
+  }
+  if (!databaseName.toLowerCase().includes("test") && !ci) {
+    throw new Error('TEST_DATABASE_URL database name must contain "test" outside CI');
+  }
+  if (testUrl.hostname !== appUrl.hostname ||
+      testUrl.port !== appUrl.port ||
+      testUrl.pathname !== appUrl.pathname) {
+    throw new Error("DATABASE_URL must point to the same database as TEST_DATABASE_URL");
+  }
+}
+
 const testDeviceId = "30000000-0000-4000-8000-000000000001";
 
-describe.skipIf(!realDb)("real database harvest sync", () => {
+describe("real database harvest sync", () => {
   let cropId: string;
 
   beforeAll(async () => {
+    assertSafeTestDatabase();
     getUser.mockResolvedValue({
       data: { user: { id: testUserId } },
       error: null
     });
-    await prisma.harvestRecord.deleteMany({});
-    await prisma.cropUnitConversion.deleteMany({});
-    await prisma.crop.deleteMany({});
-    await prisma.farmerProfile.deleteMany({});
+    await prisma.harvestRecord.deleteMany({ where: { id: { in: [1, 2, 3, 4, 5, 6, 7, 8].map(testUuid) } } });
+    await prisma.cropUnitConversion.deleteMany({ where: { cropId: testCropId } });
+    await prisma.crop.deleteMany({ where: { id: testCropId } });
+    await prisma.farmerProfile.deleteMany({ where: { userId: testUserId } });
     await prisma.user.deleteMany({ where: { id: testUserId } });
     await prisma.user.create({
       data: {
@@ -53,6 +100,7 @@ describe.skipIf(!realDb)("real database harvest sync", () => {
     });
     const crop = await prisma.crop.create({
       data: {
+        id: testCropId,
         nameEn: "Sync Rice",
         nameFil: "Palay",
         category: "GRAIN",
@@ -66,10 +114,11 @@ describe.skipIf(!realDb)("real database harvest sync", () => {
   });
 
   afterAll(async () => {
-    await prisma.harvestRecord.deleteMany({});
-    await prisma.cropUnitConversion.deleteMany({});
-    await prisma.crop.deleteMany({});
-    await prisma.farmerProfile.deleteMany({});
+    assertSafeTestDatabase();
+    await prisma.harvestRecord.deleteMany({ where: { id: { in: [1, 2, 3, 4, 5, 6, 7, 8].map(testUuid) } } });
+    await prisma.cropUnitConversion.deleteMany({ where: { cropId: testCropId } });
+    await prisma.crop.deleteMany({ where: { id: testCropId } });
+    await prisma.farmerProfile.deleteMany({ where: { userId: testUserId } });
     await prisma.user.deleteMany({ where: { id: testUserId } });
   });
 
@@ -162,6 +211,49 @@ describe.skipIf(!realDb)("real database harvest sync", () => {
     const record = await prisma.harvestRecord.findUnique({ where: { id } });
     expect(record?.deletedAt).not.toBeNull();
     expect(record?.rowVersion).toBe(2);
+  });
+
+  it("returns duplicate for an identical delete replay", async () => {
+    const id = testUuid(7);
+    await request(app)
+      .post("/api/v1/harvests/sync")
+      .set("Authorization", "Bearer real-test-token")
+      .send({ deviceId: testDeviceId, changes: [change(id, 0, 18)] });
+    const deleteChange = { id, op: "delete", baseVersion: 1 };
+    const first = await request(app)
+      .post("/api/v1/harvests/sync")
+      .set("Authorization", "Bearer real-test-token")
+      .send({ deviceId: testDeviceId, changes: [deleteChange] });
+    const replay = await request(app)
+      .post("/api/v1/harvests/sync")
+      .set("Authorization", "Bearer real-test-token")
+      .send({ deviceId: testDeviceId, changes: [deleteChange] });
+
+    expect(first.body.data[0].status).toBe("applied");
+    expect(replay.body.data[0].status).toBe("duplicate");
+    expect(replay.body.data[0].rowVersion).toBe(2);
+  });
+
+  it("returns conflict for a stale different delete on a tombstone", async () => {
+    const id = testUuid(8);
+    await request(app)
+      .post("/api/v1/harvests/sync")
+      .set("Authorization", "Bearer real-test-token")
+      .send({ deviceId: testDeviceId, changes: [change(id, 0, 19)] });
+    const deleted = await request(app)
+      .post("/api/v1/harvests/sync")
+      .set("Authorization", "Bearer real-test-token")
+      .send({ deviceId: testDeviceId, changes: [{ id, op: "delete", baseVersion: 1 }] });
+    const staleDelete = await request(app)
+      .post("/api/v1/harvests/sync")
+      .set("Authorization", "Bearer real-test-token")
+      .send({ deviceId: testDeviceId, changes: [{ id, op: "delete", baseVersion: 0 }] });
+
+    expect(deleted.body.data[0].status).toBe("applied");
+    expect(staleDelete.body.data[0].status).toBe("conflict");
+    expect(staleDelete.body.data[0].rowVersion).toBe(2);
+    expect(staleDelete.body.data[0].serverRecord.id).toBe(id);
+    expect(staleDelete.body.data[0].serverRecord.deletedAt).not.toBeNull();
   });
 
   it("returns conflict plus serverRecord for stale different data", async () => {

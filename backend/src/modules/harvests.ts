@@ -299,7 +299,11 @@ harvestsRouter.post("/sync", requireRole("FARMER"), validate(syncBatchSchema), a
                 error: { code: "FORBIDDEN", message: "Not your harvest record" } };
             }
             if (existing.deletedAt) {
-              return { id: change.id, status: "duplicate", rowVersion: existing.rowVersion,
+              if (existing.lastChangeHash === requestHash) {
+                return { id: change.id, status: "duplicate", rowVersion: existing.rowVersion,
+                  serverRecord: serializeServerRecord(existing) };
+              }
+              return { id: change.id, status: "conflict", rowVersion: existing.rowVersion,
                 serverRecord: serializeServerRecord(existing) };
             }
             if (existing.lastChangeHash === requestHash) {
@@ -349,7 +353,7 @@ harvestsRouter.post("/sync", requireRole("FARMER"), validate(syncBatchSchema), a
               return { id: change.id, status: "rejected", rowVersion: latest.rowVersion, serverRecord: null,
                 error: { code: "FORBIDDEN", message: "Not your harvest record" } };
             }
-            if (latest.deletedAt || latest.lastChangeHash === requestHash) {
+            if (latest.lastChangeHash === requestHash) {
               return { id: change.id, status: "duplicate", rowVersion: latest.rowVersion,
                 serverRecord: serializeServerRecord(latest) };
             }
