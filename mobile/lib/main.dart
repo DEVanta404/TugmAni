@@ -241,6 +241,22 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
     }
   }
 
+  void _enterHarvestOffline() {
+    final session = _session;
+    if (session == null) return;
+    setState(() {
+      _profile = AppProfile(
+        id: session.user.id,
+        email: session.user.email ?? '',
+        fullName: 'Farmer',
+        role: 'FARMER',
+        verificationStatus: 'PENDING',
+      );
+      _needsProfile = false;
+      _error = null;
+    });
+  }
+
   Future<void> _performProfileLoad(Session session) async {
     if (mounted) {
       setState(() {
@@ -399,10 +415,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
     if (_loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    if (_error != null &&
-        _session != null &&
-        !_needsProfile &&
-        _profile == null) {
+    if (_session != null && !_needsProfile && _profile == null) {
       return Scaffold(
         body: SafeArea(
           child: Center(
@@ -416,11 +429,18 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
                     style: TextStyle(fontSize: 22),
                   ),
                   const SizedBox(height: 12),
-                  Text(_error!, textAlign: TextAlign.center),
+                  Text(
+                    _error ?? 'Your profile could not be loaded.',
+                    textAlign: TextAlign.center,
+                  ),
                   const SizedBox(height: 12),
                   FilledButton(
                     onPressed: () => _loadProfile(_session),
                     child: const Text('Try again'),
+                  ),
+                  TextButton(
+                    onPressed: _enterHarvestOffline,
+                    child: const Text('Enter harvest offline'),
                   ),
                   TextButton(onPressed: _signOut, child: const Text('Log out')),
                 ],
@@ -441,10 +461,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
       return RegistrationPage(onSubmit: _completeRegistration, error: _error);
     }
 
-    final profile = _profile;
-    if (profile == null) {
-      return const Scaffold(body: Center(child: Text('Profile unavailable.')));
-    }
+    final profile = _profile!;
     if ((profile.role == 'COOP_MANAGER' || profile.role == 'BUYER') &&
         profile.verificationStatus != 'VERIFIED') {
       return PendingVerificationPage(profile: profile, onSignOut: _signOut);

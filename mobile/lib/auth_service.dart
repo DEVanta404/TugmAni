@@ -12,6 +12,17 @@ bool isHttpsEndpoint(String value) {
   return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
 }
 
+double parseDecimal(Object? value) {
+  if (value is num) {
+    final parsed = value.toDouble();
+    if (parsed.isFinite) return parsed;
+  } else if (value is String) {
+    final parsed = double.tryParse(value.trim());
+    if (parsed != null && parsed.isFinite) return parsed;
+  }
+  throw const FormatException('Expected a finite decimal value.');
+}
+
 class RegistrationPayload {
   const RegistrationPayload({
     required this.fullName,
@@ -51,13 +62,23 @@ class AppProfile {
   final String role;
   final String verificationStatus;
 
-  factory AppProfile.fromJson(Map<String, dynamic> json) => AppProfile(
-    id: json['id'] as String,
-    email: json['email'] as String,
-    fullName: json['fullName'] as String,
-    role: json['role'] as String,
-    verificationStatus: json['verificationStatus'] as String,
-  );
+  factory AppProfile.fromJson(Map<String, dynamic> json) {
+    String requiredString(String field) {
+      final value = json[field];
+      if (value is! String || value.trim().isEmpty) {
+        throw FormatException('Profile response is missing "$field".');
+      }
+      return value;
+    }
+
+    return AppProfile(
+      id: requiredString('id'),
+      email: requiredString('email'),
+      fullName: requiredString('fullName'),
+      role: requiredString('role'),
+      verificationStatus: requiredString('verificationStatus'),
+    );
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -88,7 +109,11 @@ class TugmaniApi {
 
   Future<AppProfile> getCurrentProfile(String accessToken) async {
     final data = await _requestData('GET', '/me', accessToken);
-    return AppProfile.fromJson(data);
+    final user = data['user'];
+    if (user is! Map<String, dynamic>) {
+      throw const FormatException('Profile response is missing its user object.');
+    }
+    return AppProfile.fromJson(user);
   }
 
   Future<AppProfile> registerProfile(

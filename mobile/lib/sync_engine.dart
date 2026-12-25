@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:drift/drift.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'auth_service.dart' show parseDecimal;
 import 'database.dart';
 import 'sync_hardening.dart';
 
@@ -299,9 +300,11 @@ class SyncEngine {
                     farmerId: server['farmerId'] as String,
                     cooperativeId: Value(server['cooperativeId'] as String?),
                     cropId: server['cropId'] as String,
-                    quantityKg: (server['quantityKg'] as num).toDouble(),
+                    quantityKg: parseDecimal(server['quantityKg']),
                     enteredQuantity: Value(
-                      (server['enteredQuantity'] as num?)?.toDouble(),
+                      server['enteredQuantity'] == null
+                          ? null
+                          : parseDecimal(server['enteredQuantity']),
                     ),
                     enteredUnit: Value(server['enteredUnit'] as String?),
                     harvestedAt:
@@ -374,7 +377,7 @@ class SyncEngine {
                     id: unit['id'] as String,
                     cropId: id,
                     unitName: unit['unitName'] as String,
-                    kgPerUnit: (unit['kgPerUnit'] as num).toDouble(),
+                    kgPerUnit: parseDecimal(unit['kgPerUnit']),
                   ),
                 );
           }

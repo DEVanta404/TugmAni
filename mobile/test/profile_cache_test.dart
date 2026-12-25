@@ -7,10 +7,68 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 import 'package:tugmani_mobile/auth_service.dart';
+import 'package:tugmani_mobile/crop_cache_service.dart';
 import 'package:tugmani_mobile/database.dart';
 import 'package:tugmani_mobile/profile_cache_service.dart';
 
 void main() {
+  group('crop cache', () {
+    test('caches a /crops payload with string decimal conversions', () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final api = TugmaniApi(
+        client: MockClient((request) async {
+          expect(request.url.path, endsWith('/api/v1/crops'));
+          return http.Response(
+            jsonEncode({
+              'data': [_cropJson('crop-string-decimal', '50.00')],
+            }),
+            200,
+          );
+        }),
+      );
+      addTearDown(api.close);
+
+      final crops = await api.getCrops('access-token');
+      await cacheCropCatalog(database: database, crops: crops);
+
+      final crop = await database.select(database.crops).getSingle();
+      final conversion = await database
+          .select(database.cropUnitConversions)
+          .getSingle();
+      expect(crop.id, 'crop-string-decimal');
+      expect(conversion.kgPerUnit, 50.0);
+    });
+
+    test('invalid crop decimals preserve the existing cache', () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      await cacheCropCatalog(
+        database: database,
+        crops: [_cropJson('crop-kept', 25)],
+      );
+
+      await expectLater(
+        cacheCropCatalog(
+          database: database,
+          crops: [_cropJson('crop-invalid', 'not-a-decimal')],
+        ),
+        throwsA(isA<FormatException>()),
+      );
+
+      expect(
+        (await database.select(database.crops).get()).single.id,
+        'crop-kept',
+      );
+      expect(
+        (await database.select(database.cropUnitConversions).get())
+            .single
+            .kgPerUnit,
+        25.0,
+      );
+    });
+  });
+
   group('profile cache', () {
     test('fills profile and membership rows from the API', () async {
       final database = AppDatabase(NativeDatabase.memory());
@@ -223,6 +281,18 @@ void main() {
   });
 }
 
+Map<String, dynamic> _cropJson(String id, Object? kgPerUnit) => {
+  'id': id,
+  'nameEn': 'Rice',
+  'nameFil': 'Palay',
+  'category': 'GRAIN',
+  'isActive': true,
+  'updatedAt': '2026-12-26T00:00:00.000Z',
+  'units': [
+    {'id': '$id-unit', 'unitName': 'sack', 'kgPerUnit': kgPerUnit},
+  ],
+};
+
 MockClient _successfulClient() => MockClient((request) async {
   if (request.url.path.endsWith('/api/v1/me')) {
     return http.Response(jsonEncode({'data': _profileJson}), 200);
@@ -246,9 +316,13 @@ MockClient _successfulClient() => MockClient((request) async {
 });
 
 const _profileJson = {
-  'id': 'farmer-1',
-  'email': 'maya@example.test',
-  'fullName': 'Maya Farmer',
-  'role': 'FARMER',
-  'verificationStatus': 'VERIFIED',
+  'user': {
+    'id': 'farmer-1',
+    'email': 'maya@example.test',
+    'fullName': 'Maya Farmer',
+    'role': 'FARMER',
+    'verificationStatus': 'VERIFIED',
+  },
+  'farmerProfile': {'farmName': 'Green Farm'},
+  'memberships': [],
 };

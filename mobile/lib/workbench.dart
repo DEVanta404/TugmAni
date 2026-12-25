@@ -9,6 +9,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:intl/intl.dart';
 
 import 'auth_service.dart';
+import 'crop_cache_service.dart';
 import 'database.dart';
 import 'profile_cache_service.dart';
 import 'sync_engine.dart';
@@ -90,9 +91,12 @@ class _ConflictScreenState extends State<ConflictScreen> {
           ..where((row) => row.id.equals(local.id)))
         .write(HarvestRecordsCompanion(
       cropId: Value(server['cropId'] as String),
-      quantityKg: Value((server['quantityKg'] as num).toDouble()),
-      enteredQuantity:
-          Value((server['enteredQuantity'] as num?)?.toDouble()),
+      quantityKg: Value(parseDecimal(server['quantityKg'])),
+      enteredQuantity: Value(
+        server['enteredQuantity'] == null
+            ? null
+            : parseDecimal(server['enteredQuantity']),
+      ),
       enteredUnit: Value(server['enteredUnit'] as String?),
       harvestedAt: Value(DateTime.parse(server['harvestedAt'] as String)),
       availableFrom: Value(
@@ -284,41 +288,23 @@ class _MobileWorkbenchState extends State<MobileWorkbench>
     }
   }
 
-  Future<void> _cacheCrops(List<Map<String, dynamic>> crops) async {
-    await widget.database.delete(widget.database.crops).go();
-    await widget.database.delete(widget.database.cropUnitConversions).go();
-    await widget.database.transaction(() async {
-      for (final crop in crops) {
-        final id = crop['id'] as String;
-        await widget.database.into(widget.database.crops).insert(
-              CropsCompanion.insert(
-                id: id,
-                nameEn: crop['nameEn'] as String,
-                nameFil: Value(crop['nameFil'] as String?),
-                category: crop['category'] as String,
-                isActive: Value(crop['isActive'] == true),
-                updatedAt: DateTime.parse(crop['updatedAt'] as String),
-              ),
-              mode: InsertMode.insertOrReplace,
-            );
-        for (final unit in (crop['units'] as List? ?? const [])) {
-          final conversion = unit as Map<String, dynamic>;
-          await widget.database
-              .into(widget.database.cropUnitConversions)
-              .insert(
-                CropUnitConversionsCompanion.insert(
-                  id: conversion['id'] as String,
-                  cropId: id,
-                  unitName: conversion['unitName'] as String,
-                  kgPerUnit:
-                      (conversion['kgPerUnit'] as num).toDouble(),
-                ),
-                mode: InsertMode.insertOrReplace,
-              );
-        }
-
+  Future<bool> _cacheCrops(List<Map<String, dynamic>> crops) async {
+    try {
+      await cacheCropCatalog(database: widget.database, crops: crops);
+      return true;
+    } on FormatException {
+      debugPrint(
+        'Crop cache refresh skipped: invalid crop data; existing cache preserved.',
+      );
+      await _loadCachedCrops();
+      if (mounted) {
+        setState(
+          () => _message =
+              'Crop data was invalid. Your saved crop catalog was kept.',
+        );
       }
-    });
+      return false;
+    }
   }
 
   Future<void> _loadCachedDashboardProfile() async {
@@ -410,9 +396,12 @@ class _MobileWorkbenchState extends State<MobileWorkbench>
                 farmerId: record['farmerId'] as String? ?? widget.profile.id,
                 cooperativeId: Value(record['cooperativeId'] as String?),
                 cropId: record['cropId'] as String,
-                quantityKg: (record['quantityKg'] as num).toDouble(),
-                enteredQuantity:
-                    Value((record['enteredQuantity'] as num?)?.toDouble()),
+                quantityKg: parseDecimal(record['quantityKg']),
+                enteredQuantity: Value(
+                  record['enteredQuantity'] == null
+                      ? null
+                      : parseDecimal(record['enteredQuantity']),
+                ),
                 enteredUnit: Value(record['enteredUnit'] as String?),
                 harvestedAt: DateTime.parse(record['harvestedAt'] as String),
                 availableFrom: Value(
@@ -469,6 +458,16 @@ class _MobileWorkbenchState extends State<MobileWorkbench>
       await _loadCachedDashboardProfile();
       await _loadCachedCrops();
       await _loadCachedHarvests();
+    } on FormatException {
+      debugPrint(
+        'Sync response could not be applied: invalid decimal data; local data remains available.',
+      );
+      if (mounted) {
+        setState(
+          () => _message =
+              'Server data had an invalid number. Saved local data remains available.',
+        );
+      }
     } catch (_) {
       // Network and authentication failures leave the local outbox intact.
     } finally {
@@ -527,27 +526,41 @@ class _MobileWorkbenchState extends State<MobileWorkbench>
         List<Map<String, dynamic>> memberships = [];
         List<Map<String, dynamic>> harvests = [];
         var networkLoaded = false;
+        var cropCacheUpdated = false;
         try {
           crops = await _api.getCrops(widget.accessToken);
-          await _cacheCrops(crops);
+          cropCacheUpdated = await _cacheCrops(crops);
           cooperatives = await _api.getCooperatives(widget.accessToken);
           memberships = await _api.getMemberships(widget.accessToken);
           harvests = await _api.getHarvests(widget.accessToken);
           await _cacheHarvests(harvests);
           await _loadCachedHarvests();
           networkLoaded = true;
+        } on FormatException {
+          await _loadCachedCrops();
+          await _loadCachedHarvests();
+          if (mounted) {
+            setState(
+              () => _message =
+                  'Server data was invalid. Your saved data was kept.',
+            );
+          }
         } on Exception {
           await _loadCachedCrops();
           await _loadCachedHarvests();
         }
         if (mounted && networkLoaded) {
           setState(() {
-            _crops = crops.where((crop) => crop['isActive'] == true).toList();
+            if (cropCacheUpdated) {
+              _crops = crops
+                  .where((crop) => crop['isActive'] == true)
+                  .toList();
+              _selectedCropId ??= _crops.isEmpty
+                  ? null
+                  : _crops.first['id'] as String;
+            }
             _cooperatives = cooperatives;
             _memberships = memberships;
-            _selectedCropId ??= _crops.isEmpty
-                ? null
-                : _crops.first['id'] as String;
           });
         }
       } else if (widget.profile.role == 'COOP_MANAGER') {
